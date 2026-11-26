@@ -82,10 +82,15 @@ validation:  ## (M3) Compare frozen models on the validation window -> docs/resu
 	$(UV_RUN) gridcast validation
 
 # Targets below arrive with later milestones; they fail loudly until then.
-backtest results:  ## (M3) Rolling-origin backtest / results tables
-	@echo "make $@: not implemented yet (milestone M3)"; exit 1
-figures:  ## (M2) Regenerate paper figures
-	@echo "make $@: not implemented yet (milestone M2)"; exit 1
+backtest: validation  ## (M3) Rolling-origin backtest of the frozen models on validation
+
+results:  ## (M2/M3, after G1) RQ1 verdict + validation + RQ2 test window -> docs/results/
+	$(UV_RUN) gridcast rq1 --after-g1
+	$(UV_RUN) gridcast validation
+	$(UV_RUN) gridcast test-window
+
+figures:  ## (M2-T4) Regenerate paper figures -> paper/figures/
+	uv run --locked --group figures python scripts/figures/rq1_figures.py
 paper:  ## (M7) Build the paper
 	@echo "make $@: not implemented yet (milestone M7)"; exit 1
 serve:  ## (M6) Run the API

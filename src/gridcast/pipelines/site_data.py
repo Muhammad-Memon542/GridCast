@@ -86,6 +86,75 @@ def placebo() -> dict[str, Any]:
     }
 
 
+def rq1() -> dict[str, Any]:
+    """The go-live verdict (after G1): observed statistics, calibrated p-values, verdicts."""
+    path = REPO_ROOT / "docs" / "results" / "rq1.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rule = data["registered_rule"]
+    return {
+        "observed": data["calibrated"]["observed"],
+        "p_values": data["calibrated"]["p_values"],
+        "supported": data["calibrated"]["supported"],
+        "registered_rule_supported": rule["supported"],
+        "daily_mean": rule["daily_mean"],
+        "window": rule["window"],
+    }
+
+
+def rq2_test() -> dict[str, Any]:
+    """Test-window results of the frozen specialist models (after G1), for the research page."""
+    path = REPO_ROOT / "docs" / "results" / "rq2.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    keys = ("crps", "mae", "rmae", "coverage_80", "coverage_90", "width_90")
+    models = []
+    for label, sc in data["models"].items():
+        base = label.removesuffix("+cqr")
+        models.append(
+            {
+                "model": label,
+                "label": LABELS.get(base, base),
+                **{k: round(float(sc[k]), 4) for k in keys},
+            }
+        )
+    o3 = {
+        target: {k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()}
+        for target, r in data.get("o3", {}).items()
+    }
+    return {
+        "window": data["window"],
+        "champion": LABELS.get(str(data["champion"]).removesuffix("+cqr"), data["champion"]),
+        "models": sorted(models, key=lambda r: r["crps"]),
+        "o3": o3,
+    }
+
+
+def status(rq1_result: dict[str, Any], rq2_result: dict[str, Any]) -> dict[str, str]:
+    rq1_text = "Placebo reference ready; go-live verdict after the data gate (G1)"
+    if rq1_result:
+        p = rq1_result["p_values"]
+        rq1_text = (
+            f"Verdict: no break in price level (p = {p['chow_f_mean']:.2f}), but volatility"
+            f" shifted more than at any of 48 placebo dates (p = {p['chow_f_log_sd']:.3f})."
+            " Hypothesis (level and volatility) not supported"
+        )
+    rq2_text = "Specialist models tuned and validated; foundation models not started"
+    if rq2_result:
+        rq2_text = (
+            f"Specialists scored on the test year ({rq2_result['window']['days']} days);"
+            " foundation-model comparison follows in M4"
+        )
+    return {
+        "rq1": rq1_text,
+        "rq2": rq2_text,
+        "rq3": "Not started; needs the foundation models (M4)",
+        "rq4": "Not started; battery simulation (M5)",
+    }
+
+
 def build(out: Path | None = None) -> Path:
     project = load_project_config()
     payload = {
@@ -110,12 +179,9 @@ def build(out: Path | None = None) -> Path:
         "preregistration": preregistration(),
         "validation": {"window": "2025-07-01 to 2025-10-31", "models": validation()},
         "rq1_placebo": placebo(),
-        "status": {
-            "rq1": "Placebo reference ready; go-live verdict after the data gate (G1)",
-            "rq2": "Specialist models tuned and validated; foundation models not started",
-            "rq3": "Not started; needs the foundation models",
-            "rq4": "Not started",
-        },
+        "rq1": rq1(),
+        "rq2_test": rq2_test(),
+        "status": status(rq1(), rq2_test()),
     }
     out = out or REPO_ROOT / "site" / "data" / "site.json"
     out.parent.mkdir(parents=True, exist_ok=True)
