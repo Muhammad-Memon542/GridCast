@@ -16,6 +16,11 @@ da_ozp_gridstatus: {local_time: "15:30", days_after: -1}
 # Grid Status real-time 5-minute history: one hour after the interval ends.
 rt_ozp_gridstatus: {minutes_after_end: 60}
 
+# Grid Status pre-dispatch vintages: publish_time_utc is IESO's document time, 1.0-5.6 min
+# before our IESO file availability (CreatedAt vs listing) on all 48,840 overlapping vintages
+# (V-17). +6 min keeps every Grid Status vintage at or after the IESO-file rule.
+predisp_ozp_gridstatus: {minutes_after_publish: 6}
+
 # IESO Demand and HOEP yearly CSVs are regenerated daily (~07:30 EST, with data up to
 # HE1 of the current day, V-05f): day d is complete by 08:00 EST on d+1.
 demand_ieso: {est_time: "08:00", days_after: 1}

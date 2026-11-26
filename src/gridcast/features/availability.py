@@ -36,10 +36,15 @@ class AfterEndRule(_Rule):
     minutes_after_end: int = Field(ge=0)
 
 
+class AfterPublishRule(_Rule):
+    minutes_after_publish: int = Field(ge=0)
+
+
 class AvailabilityConfig(_Rule):
     listing_margin_minutes: int = Field(ge=0)
     da_ozp_gridstatus: LocalTimeRule
     rt_ozp_gridstatus: AfterEndRule
+    predisp_ozp_gridstatus: AfterPublishRule
     demand_ieso: EstTimeRule
     hoep_ieso: EstTimeRule
     gen_month_ieso: EstTimeRule

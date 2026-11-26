@@ -242,3 +242,11 @@ Checked 2026-10-15 by the executor. "Verified" means read in a primary source (a
 - Market Manual 4.2, Issue 5.0: https://ieso.ca/-/media/Files/IESO/Document-Library/Renewed-Market-Rules-and-Manuals/market-manuals/market-operations/ieso-mo-operation-dam.pdf
 - Guide to IESO Market Calculation Engines (Nov 2025): https://ieso.ca/-/media/Files/IESO/Document-Library/training/Guide-to-IESO-Market-Calculation-Engines.pdf
 - Renewed Market Rules Chapter 7, Issue 3.0: https://www.ieso.ca/-/media/Files/IESO/Document-Library/Renewed-Market-Rules-and-Manuals/market-rules/ieso-mr-chapter0-7.pdf
+
+### V-17 — Grid Status pre-dispatch vintages match IESO's files → **Verified** (2026-11-26)
+- Claim needed: the Grid Status dataset `ieso_lmp_predispatch_hourly_ontario_zonal` (pulled 2026-11-26: 370,368 rows, target hours 2025-05-01 → 2026-11-27, every vintage with `publish_time_utc`) is the same data as IESO's `PredispHourlyOntarioZonalPrice` files, and its publish time is safe to use for availability.
+- Evidence: in the overlap with our own collection (target hours 2026-07-16 → 2026-11-27), **all 48,840** IESO vintages match a Grid Status vintage for the same hour within 30 minutes, with **identical prices** (max |diff| 0.00). Grid Status `publish_time_utc` is 1.0–5.6 minutes (median 3.0) *before* our IESO availability, `max(CreatedAt, listing + 1 min)`, so it is IESO's document time, not the time the file appeared on the server. Median vintages per target hour: 26 (IESO) vs 27 (Grid Status). Rows with no price (earliest vintages, May 2025) are dropped.
+- Consequence: `configs/availability.yaml` `predisp_ozp_gridstatus: {minutes_after_publish: 6}`, so no Grid Status vintage counts as known before the IESO-file rule would allow. `silver.predisp_ozp` now carries both sources; where both exist, prefer `source = 'ieso'`. O3 (ADR-009) can now be computed over the whole test year. Grid Status data stays local (ADR-001).
+
+### V-02 (update, 2026-11-26) — confirmed live
+- The 2026-11-01 DST change passed in production: forecasts kept the 09:00 America/Toronto issue time (13:00 UTC before, 14:00 UTC after) and the hour-ending EST target hours (HE1 = 05:00 UTC) with 24 hours on every day (public log, forecasts for 2026-10-31 → 2026-11-03).

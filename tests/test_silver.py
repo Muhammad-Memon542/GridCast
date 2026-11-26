@@ -17,6 +17,7 @@ from gridcast.ingest.weather import WeatherStore, load_weather_config
 from gridcast.silver import (
     build_all,
     build_da_ozp,
+    build_predisp_ozp,
     build_rt_ozp_5min,
     build_rt_ozp_hourly,
     build_weather,
@@ -179,6 +180,29 @@ def data_dir(tmp_path: Path) -> Path:
             }
         ),
     )
+    # two pre-dispatch vintages for each of two hours, plus a price-less early vintage
+    targets = pd.to_datetime(
+        ["2025-11-02 05:00", "2025-11-02 06:00"] * 2 + ["2025-11-02 07:00"], utc=True
+    )
+    _write_gs(
+        tmp_path,
+        "ieso_lmp_predispatch_hourly_ontario_zonal",
+        pd.DataFrame(
+            {
+                "interval_start_utc": targets,
+                "interval_end_utc": targets + pd.Timedelta(hours=1),
+                "publish_time_utc": pd.to_datetime(
+                    ["2025-11-01 21:00"] * 2 + ["2025-11-02 01:00"] * 2 + ["2025-11-01 21:00"],
+                    utc=True,
+                ),
+                "location": "ONZP",
+                "lmp": [40.0, 41.0, 45.0, 46.0, None],
+                "energy": 0.0,
+                "congestion": 0.0,
+                "loss": 0.0,
+            }
+        ),
+    )
     payload = {
         "hourly": {
             "time": ["2026-10-15T00:00", "2026-10-17T00:00"],
@@ -224,6 +248,19 @@ def test_da_ozp_merges_sources_with_availability(data_dir: Path) -> None:
     assert gs.version.isna().all()
 
 
+def test_predisp_keeps_every_gridstatus_vintage(data_dir: Path) -> None:
+    df = build_predisp_ozp(data_dir, load_availability_config())
+    gs = df[df.source == "gridstatus"]
+    assert len(gs) == 4  # two vintages x two hours; the price-less vintage is dropped
+    assert gs.groupby("target_ts_utc").size().tolist() == [2, 2]
+    # V-17: Grid Status publish time is IESO's document time; usable 6 minutes later
+    assert (gs.available_at_utc - gs.issued_at_utc == pd.Timedelta(minutes=6)).all()
+    assert gs.version.isna().all()
+    first = gs[gs.target_ts_utc == pd.Timestamp("2025-11-02 05:00", tz="UTC")]
+    assert first.zonal_price.tolist() == [40.0, 45.0]
+    assert (first.hour_ending == 1).all()
+
+
 def test_rt_hourly_mean_matches_ieso_average(data_dir: Path) -> None:
     rt5 = build_rt_ozp_5min(data_dir, load_availability_config())
     hourly = build_rt_ozp_hourly(rt5)
@@ -247,7 +284,7 @@ def test_build_all_writes_partitioned_tables(data_dir: Path) -> None:
     assert counts["da_ozp"] == 96
     assert counts["demand"] == 47
     assert counts["hoep"] == 24
-    assert counts["predisp_ozp"] == 24
+    assert counts["predisp_ozp"] == 28  # 24 IESO + 4 Grid Status vintages
     assert (counts["adequacy_fcst"], counts["da_totals"], counts["vg_fcst"]) == (24, 24, 48)
     assert (counts["gen_by_fuel"], counts["intertie"]) == (72, 24)
     parts = sorted(p.parent.name for p in (data_dir / "silver" / "da_ozp").rglob("*.parquet"))

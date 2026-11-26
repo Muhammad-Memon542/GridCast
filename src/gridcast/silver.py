@@ -103,8 +103,16 @@ def _latest_version_per_key(files: pd.DataFrame) -> pd.DataFrame:
     return files.sort_values(["period_key", "version"]).drop_duplicates("period_key", keep="last")
 
 
-def gridstatus_frame(data_dir: Path, dataset: str) -> tuple[pd.DataFrame, pd.Series]:
-    """All pulls of a dataset, latest pull winning per row; plus each row's file sha256."""
+def gridstatus_frame(
+    data_dir: Path,
+    dataset: str,
+    keys: tuple[str, ...] = ("interval_start_utc", "location"),
+) -> tuple[pd.DataFrame, pd.Series]:
+    """All pulls of a dataset, latest pull winning per ``keys``; plus each row's file sha256.
+
+    Datasets with vintages (pre-dispatch) pass ``publish_time_utc`` in ``keys`` so every
+    vintage survives.
+    """
     path = data_dir / "bronze" / "_gridstatus.sqlite"
     if not path.exists():
         return pd.DataFrame(), pd.Series(dtype="str")
@@ -122,7 +130,7 @@ def gridstatus_frame(data_dir: Path, dataset: str) -> tuple[pd.DataFrame, pd.Ser
     if not parts:
         return pd.DataFrame(), pd.Series(dtype="str")
     frame = pd.concat(parts, ignore_index=True)
-    frame = frame.drop_duplicates(["interval_start_utc", "location"], keep="last")
+    frame = frame.drop_duplicates(list(keys), keep="last")
     frame = frame.sort_values("interval_start_utc").reset_index(drop=True)
     return frame.drop(columns="_sha"), frame["_sha"]
 
@@ -183,6 +191,35 @@ def build_predisp_ozp(data_dir: Path, avail: AvailabilityConfig) -> pd.DataFrame
         ieso["available_at_utc"] = ieso["issued_at_utc"]
         ieso["source"] = "ieso"
         frames.append(ieso)
+    gs, sha = gridstatus_frame(
+        data_dir,
+        "ieso_lmp_predispatch_hourly_ontario_zonal",
+        keys=("interval_start_utc", "location", "publish_time_utc"),
+    )
+    if not gs.empty:
+        keep = gs["lmp"].notna().to_numpy()  # early vintages carry no prices
+        gs, sha = gs[keep].reset_index(drop=True), sha[keep].reset_index(drop=True)
+        ts = _ts(gs["interval_start_utc"])
+        days, hours = ts_to_delivery(ts)
+        issued = _ts(gs["publish_time_utc"])
+        margin = pd.Timedelta(minutes=avail.predisp_ozp_gridstatus.minutes_after_publish)
+        frames.append(
+            pd.DataFrame(
+                {
+                    "issued_at_utc": issued,
+                    "target_ts_utc": ts,
+                    "delivery_date": days,
+                    "hour_ending": hours,
+                    "zonal_price": gs["lmp"].astype("float64"),
+                    "loss_price_capped": gs["loss"].astype("float64"),
+                    "congestion_price_capped": gs["congestion"].astype("float64"),
+                    "version": pd.NA,
+                    "source": "gridstatus",
+                    "available_at_utc": issued + margin,
+                    "source_sha256": sha.to_numpy(),
+                }
+            )
+        )
     return _finish(frames, "predisp_ozp")
 
 
