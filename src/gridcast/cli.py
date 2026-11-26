@@ -57,6 +57,14 @@ def _parser() -> argparse.ArgumentParser:
     fz.add_argument("--from-study", action="store_true", help="use the best Optuna trial's params")
     fz.add_argument("--calibrate", action="store_true", help="apply rolling CQR (M3-T8)")
     sub.add_parser("validation", help="compare all frozen models on the validation window")
+    tw = sub.add_parser(
+        "test-window", help="score all frozen models on the test window (after G1, ADR-011)"
+    )
+    tw.add_argument(
+        "--last-day",
+        type=date.fromisoformat,
+        help="last delivery day (default: latest with prices)",
+    )
     live = sub.add_parser(
         "live", help="issue tomorrow's forecast with the frozen champion (M3-T10)"
     )
@@ -207,6 +215,13 @@ def _validation(args: argparse.Namespace, settings: Settings) -> int:  # pragma:
     return 0
 
 
+def _test_window(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no cover
+    from gridcast.backtest.holdout_report import build
+
+    print(build(settings.data_dir, last_day=args.last_day))
+    return 0
+
+
 def _live(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no cover - live run
     from gridcast.pipelines.live import (
         LIVE_TABLES,
@@ -301,6 +316,7 @@ COMMANDS = {
     "validation": _validation,
     "live": _live,
     "scorecard": _scorecard,
+    "test-window": _test_window,
     "site-data": _site_data,
     "collect": _collect,
     "gaps": _gaps,
