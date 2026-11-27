@@ -89,6 +89,15 @@ function css(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+/** Draw now and on every resize; a later chart in the same container replaces this one. */
+function observe(container, draw) {
+  container._gcObserver?.disconnect();
+  draw();
+  const ro = new ResizeObserver(() => draw());
+  ro.observe(container);
+  container._gcObserver = ro;
+}
+
 /**
  * Band chart: nested quantile bands + median line, optional actual line.
  * points: [{ts, bands: {key: [lo, hi]}, median, actual}]
@@ -135,7 +144,7 @@ export function bandChart(container, { points, bands, actualLabel = "Actual pric
       const bottom = points.map((p, i) => [i, p]).reverse().map(([i, p]) => `L${x(i)},${y(p.bands[key][0])}`).join("");
       return `${top}${bottom}Z`;
     };
-    for (const b of bands) el("path", { d: area(b.key), fill: b.color }, svg);
+    for (const b of bands) el("path", { d: area(b.key), fill: b.color, class: "band" }, svg);
     const line = (acc) => {
       let d = "";
       let pen = false;
@@ -147,9 +156,9 @@ export function bandChart(container, { points, bands, actualLabel = "Actual pric
       });
       return d;
     };
-    el("path", { d: line((p) => p.median), fill: "none", stroke: css("--median"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    el("path", { d: line((p) => p.median), fill: "none", stroke: css("--median"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", class: "median-line", pathLength: 1 }, svg);
     const hasActual = points.some((p) => p.actual !== null && p.actual !== undefined);
-    if (hasActual) el("path", { d: line((p) => p.actual), fill: "none", stroke: css("--actual"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    if (hasActual) el("path", { d: line((p) => p.actual), fill: "none", stroke: css("--actual"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", class: "actual-line", pathLength: 1 }, svg);
 
     // hover layer
     const cross = el("line", { class: "crosshair", y1: m.top, y2: height - m.bottom, visibility: "hidden" }, svg);
@@ -204,8 +213,7 @@ export function bandChart(container, { points, bands, actualLabel = "Actual pric
       if (ev.key === "ArrowRight") { show(current + 1); ev.preventDefault(); }
     });
   };
-  draw();
-  new ResizeObserver(() => draw()).observe(container);
+  observe(container, draw);
 }
 
 /** Horizontal bars, one series (no legend: the title names it). rows: [{label, value, detail}] */
@@ -253,18 +261,19 @@ export function barChart(container, { rows, format = (v) => v.toFixed(2), unitLa
       bar.addEventListener("blur", off);
     });
   };
-  draw();
-  new ResizeObserver(() => draw()).observe(container);
+  observe(container, draw);
 }
 
 /** One-dimensional dot strip with a reference line (placebo distributions). */
-export function stripPlot(container, { items, threshold, thresholdLabel, format = (v) => v.toFixed(2) }) {
+export function stripPlot(container, { items, threshold, thresholdLabel, observed = null, observedLabel = "", format = (v) => v.toFixed(2) }) {
   const draw = () => {
     container.replaceChildren();
     const width = Math.max(container.clientWidth, 220);
-    const m = { top: 18, right: 14, bottom: 26, left: 14 };
+    const hasObs = observed !== null && observed !== undefined;
+    // two label rows when there is a go-live marker, so its label never sits on the threshold's
+    const m = { top: hasObs ? 34 : 18, right: 14, bottom: 26, left: 14 };
     const values = items.map((d) => d.value);
-    const ticks = niceTicks(0, Math.max(...values, threshold), 4);
+    const ticks = niceTicks(0, Math.max(...values, threshold, hasObs ? observed : 0), 4);
     const xMax = ticks[ticks.length - 1];
     const x = (v) => m.left + (v / xMax) * (width - m.left - m.right);
     // dot stacking: each dot keeps its exact x and takes the lowest row where it clears
@@ -289,6 +298,13 @@ export function stripPlot(container, { items, threshold, thresholdLabel, format 
     el("line", { x1: tx, x2: tx, y1: m.top - 6, y2: height - m.bottom, stroke: css("--ink-2"), "stroke-width": 1 }, svg);
     el("text", { x: Math.min(tx + 4, width - m.right), y: m.top - 8, "text-anchor": tx > width * 0.7 ? "end" : "start", class: "label-strong" }, svg).textContent = thresholdLabel;
     const tip = makeTooltip(container);
+    if (hasObs) {
+      // the go-live value: an orange rule and diamond on the baseline, labelled on the top row
+      const ox = x(observed);
+      el("line", { x1: ox, x2: ox, y1: 14, y2: height - m.bottom, stroke: css("--actual"), "stroke-width": 2 }, svg);
+      el("path", { d: `M${ox},${base - 7} l6,7 l-6,7 l-6,-7 Z`, fill: css("--actual"), stroke: css("--surface"), "stroke-width": 2 }, svg);
+      el("text", { x: Math.min(Math.max(ox, m.left), width - m.right), y: 10, "text-anchor": ox > width * 0.6 ? "end" : "start", class: "label-strong" }, svg).textContent = observedLabel;
+    }
     for (const p of placed) {
       const cy = base - p.level * step;
       el("circle", { cx: p.cx, cy, r: 5, fill: css("--dot"), stroke: css("--surface"), "stroke-width": 2 }, svg);
@@ -304,6 +320,223 @@ export function stripPlot(container, { items, threshold, thresholdLabel, format 
       hit.addEventListener("blur", () => { tip.hidden = true; });
     }
   };
-  draw();
-  new ResizeObserver(() => draw()).observe(container);
+  observe(container, draw);
+}
+
+/**
+ * Day grid: one square per delivery day, columns are weeks and rows weekdays. Squares are
+ * buttons, shaded by a one-hue ramp (s1 low .. s5 high). days: [{day, value, label}]
+ */
+export function dayGrid(container, { days, bins, binLabel, selected, onSelect, format = (v) => v.toFixed(2) }) {
+  container.replaceChildren();
+  const grid = document.createElement("div");
+  grid.className = "day-grid";
+  grid.setAttribute("role", "group");
+  const first = new Date(`${days[0].day}T12:00:00Z`);
+  const lead = (first.getUTCDay() + 6) % 7; // Monday = 0
+  for (let i = 0; i < lead; i++) grid.appendChild(Object.assign(document.createElement("span"), { className: "day-pad" }));
+  const tip = makeTooltip(container);
+  const buttons = [];
+  for (const d of days) {
+    const b = document.createElement("button");
+    b.type = "button";
+    const level = d.value === null ? 0 : 1 + bins.filter((t) => d.value > t).length;
+    b.className = `day s${level}`;
+    const dateText = new Date(`${d.day}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    b.setAttribute("aria-label", `${dateText}: ${d.value === null ? "not scored yet" : `${binLabel} ${format(d.value)}`}`);
+    b.setAttribute("aria-pressed", String(d.day === selected));
+    const on = () => {
+      setTooltip(tip, dateText, d.value === null ? [{ value: "Not scored yet", label: "" }] : [{ value: format(d.value), label: binLabel }, ...(d.extra || [])]);
+      const box = b.getBoundingClientRect();
+      const host = container.getBoundingClientRect();
+      placeTooltip(container, tip, box.left - host.left + box.width, box.top - host.top);
+    };
+    b.addEventListener("pointerenter", on);
+    b.addEventListener("pointerleave", () => { tip.hidden = true; });
+    b.addEventListener("focus", on);
+    b.addEventListener("blur", () => { tip.hidden = true; });
+    b.addEventListener("click", () => {
+      for (const o of buttons) o.setAttribute("aria-pressed", String(o === b));
+      onSelect(d.day);
+    });
+    buttons.push(b);
+    grid.appendChild(b);
+  }
+  container.appendChild(grid);
+}
+
+/** Reliability diagram: nominal quantile level vs observed share below it, with the diagonal. */
+export function reliabilityChart(container, { points }) {
+  const draw = () => {
+    container.replaceChildren();
+    const width = Math.max(container.clientWidth, 240);
+    const height = Math.min(width, 320);
+    const m = { top: 12, right: 14, bottom: 34, left: 44 };
+    const x = (v) => m.left + v * (width - m.left - m.right);
+    const y = (v) => m.top + (1 - v) * (height - m.top - m.bottom);
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" }, container);
+    el("title", {}, svg).textContent = container.dataset.title || "Calibration";
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      el("line", { class: t === 0 ? "baseline" : "grid", x1: m.left, x2: width - m.right, y1: y(t), y2: y(t) }, svg);
+      el("text", { x: m.left - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = `${t * 100}%`;
+      el("text", { x: x(t), y: height - 16, "text-anchor": "middle" }, svg).textContent = `${t * 100}%`;
+    }
+    el("text", { x: (m.left + width - m.right) / 2, y: height - 2, "text-anchor": "middle" }, svg).textContent = "Forecast quantile level";
+    el("line", { x1: x(0), y1: y(0), x2: x(1), y2: y(1), stroke: css("--ink-2"), "stroke-width": 1, "stroke-dasharray": "4 4" }, svg);
+    // label just below the diagonal, where the (usually close) data line does not run over it
+    const ang = -Math.atan2(y(0) - y(1), x(1) - x(0)) * 180 / Math.PI;
+    el("text", { x: x(0.7), y: y(0.7) + 16, "text-anchor": "middle", transform: `rotate(${ang} ${x(0.7)} ${y(0.7) + 16})` }, svg).textContent = "perfectly calibrated";
+    el("path", { d: points.map((p, i) => `${i ? "L" : "M"}${x(p.level)},${y(p.observed)}`).join(""), fill: "none", stroke: css("--bar"), "stroke-width": 2 }, svg);
+    const tip = makeTooltip(container);
+    for (const p of points) {
+      el("circle", { cx: x(p.level), cy: y(p.observed), r: 4.5, fill: css("--bar"), stroke: css("--surface"), "stroke-width": 2 }, svg);
+      const hit = el("circle", { cx: x(p.level), cy: y(p.observed), r: 11, fill: "transparent", tabindex: "0" }, svg);
+      const on = () => {
+        setTooltip(tip, `${Math.round(p.level * 100)}% quantile`, [
+          { value: `${(p.observed * 100).toFixed(1)}%`, label: "of actual prices fell below it" },
+          { value: `${Math.round(p.level * 100)}%`, label: "would be perfect" },
+        ]);
+        const scale = container.clientWidth / width;
+        placeTooltip(container, tip, x(p.level) * scale, y(p.observed) * scale);
+      };
+      hit.addEventListener("pointerenter", on);
+      hit.addEventListener("pointerleave", () => { tip.hidden = true; });
+      hit.addEventListener("focus", on);
+      hit.addEventListener("blur", () => { tip.hidden = true; });
+    }
+  };
+  observe(container, draw);
+}
+
+/** Vertical bars, one series. rows: [{label, value, tick, detail}] — tick is the axis text. */
+export function columnChart(container, { rows, format = (v) => v.toFixed(1), unit = "", height = 220 }) {
+  const draw = () => {
+    container.replaceChildren();
+    const width = Math.max(container.clientWidth, 260);
+    const m = { top: 10, right: 8, bottom: 26, left: 40 };
+    const ticks = niceTicks(0, Math.max(...rows.map((r) => r.value)), 4);
+    const yMax = ticks[ticks.length - 1];
+    const plotW = width - m.left - m.right;
+    const slot = plotW / rows.length;
+    const barW = Math.max(3, slot - 2);
+    const y = (v) => m.top + (1 - v / yMax) * (height - m.top - m.bottom);
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" }, container);
+    el("title", {}, svg).textContent = container.dataset.title || "Column chart";
+    for (const t of ticks) {
+      el("line", { class: t === 0 ? "baseline" : "grid", x1: m.left, x2: width - m.right, y1: y(t), y2: y(t) }, svg);
+      el("text", { x: m.left - 6, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = `${unit}${t}`;
+    }
+    const every = slot < 18 ? 6 : 3;
+    const tip = makeTooltip(container);
+    rows.forEach((r, i) => {
+      const x0 = m.left + i * slot + (slot - barW) / 2;
+      const top = y(r.value);
+      const rad = Math.min(3, barW / 2, (y(0) - top) / 2);
+      const d = `M${x0},${y(0)}V${top + rad}Q${x0},${top} ${x0 + rad},${top}H${x0 + barW - rad}Q${x0 + barW},${top} ${x0 + barW},${top + rad}V${y(0)}Z`;
+      const bar = el("path", { d, fill: css("--bar"), tabindex: "0" }, svg);
+      if (i % every === 0) el("text", { x: x0 + barW / 2, y: height - 8, "text-anchor": "middle" }, svg).textContent = r.tick ?? r.label;
+      const hit = el("rect", { x: m.left + i * slot, y: m.top, width: slot, height: height - m.top - m.bottom, fill: "transparent" }, svg);
+      const on = () => {
+        bar.setAttribute("fill", css("--bar-hover"));
+        setTooltip(tip, r.label, [{ value: `${unit}${format(r.value)}`, label: "" }, ...(r.detail || [])]);
+        const scale = container.clientWidth / width;
+        placeTooltip(container, tip, (x0 + barW) * scale, top * scale);
+      };
+      const off = () => { bar.setAttribute("fill", css("--bar")); tip.hidden = true; };
+      hit.addEventListener("pointerenter", on);
+      hit.addEventListener("pointerleave", off);
+      bar.addEventListener("focus", on);
+      bar.addEventListener("blur", off);
+    });
+  };
+  observe(container, draw);
+}
+
+/**
+ * Line race: one highlighted series against grey context series, direct labels at the right
+ * end (no legend box needed), crosshair tooltip listing every series at the hovered date.
+ * series: [{name, values: [number|null], highlight}], dates: ['YYYY-MM-DD', ...]
+ */
+export function raceChart(container, { series, dates, format = (v) => v.toFixed(2), height = 320 }) {
+  const draw = () => {
+    container.replaceChildren();
+    const width = Math.max(container.clientWidth, 300);
+    const narrow = width < 520;
+    const m = { top: 14, right: narrow ? 14 : 132, bottom: 28, left: 44 };
+    const all = series.flatMap((s) => s.values).filter((v) => v !== null && Number.isFinite(v));
+    const ticks = niceTicks(Math.min(0, ...all), Math.max(...all), 4);
+    const y0 = ticks[0];
+    const y1 = ticks[ticks.length - 1];
+    const x = (i) => m.left + (i / Math.max(1, dates.length - 1)) * (width - m.left - m.right);
+    const y = (v) => m.top + (1 - (v - y0) / (y1 - y0 || 1)) * (height - m.top - m.bottom);
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", tabindex: "0" }, container);
+    el("title", {}, svg).textContent = container.dataset.title || "Model comparison over time";
+    for (const t of ticks) {
+      el("line", { class: t === y0 ? "baseline" : "grid", x1: m.left, x2: width - m.right, y1: y(t), y2: y(t) }, svg);
+      el("text", { x: m.left - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = format(t);
+    }
+    let lastMonth = "";
+    dates.forEach((d, i) => {
+      const mo = d.slice(0, 7);
+      if (mo !== lastMonth && d.slice(8) <= "07" && (Number(mo.slice(5)) % (narrow ? 3 : 2) === 1)) {
+        el("text", { x: x(i), y: height - 8, "text-anchor": "middle" }, svg).textContent = new Date(`${d}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", year: "2-digit", timeZone: "UTC" });
+      }
+      lastMonth = mo;
+    });
+    const path = (vals) => {
+      let d = "";
+      let pen = false;
+      vals.forEach((v, i) => {
+        if (v === null || !Number.isFinite(v)) { pen = false; return; }
+        d += `${pen ? "L" : "M"}${x(i)},${y(v)}`;
+        pen = true;
+      });
+      return d;
+    };
+    const ordered = [...series].sort((a, b) => Number(a.highlight) - Number(b.highlight));
+    const ends = [];
+    for (const s of ordered) {
+      el("path", { d: path(s.values), fill: "none", stroke: s.highlight ? css("--bar") : css("--axis"), "stroke-width": s.highlight ? 2.5 : 1.5, "stroke-linejoin": "round", class: s.highlight ? "median-line" : "", pathLength: 1 }, svg);
+      const lastIdx = s.values.map((v, i) => [v, i]).filter(([v]) => v !== null && Number.isFinite(v)).pop();
+      if (lastIdx) ends.push({ s, yv: y(lastIdx[0]) });
+    }
+    if (!narrow) {
+      // direct labels, nudged apart so they never overlap
+      ends.sort((a, b) => a.yv - b.yv);
+      for (let i = 1; i < ends.length; i++) if (ends[i].yv - ends[i - 1].yv < 14) ends[i].yv = ends[i - 1].yv + 14;
+      for (const e of ends) el("text", { x: width - m.right + 8, y: e.yv + 4, class: e.s.highlight ? "label-strong" : "" }, svg).textContent = e.s.name;
+    }
+    const cross = el("line", { class: "crosshair", y1: m.top, y2: height - m.bottom, visibility: "hidden" }, svg);
+    const tip = makeTooltip(container);
+    let current = dates.length - 1;
+    const show = (i) => {
+      current = Math.max(0, Math.min(dates.length - 1, i));
+      cross.setAttribute("x1", x(current));
+      cross.setAttribute("x2", x(current));
+      cross.setAttribute("visibility", "visible");
+      const rows = [...series]
+        .map((s) => ({ s, v: s.values[current] }))
+        .filter((r) => r.v !== null && Number.isFinite(r.v))
+        .sort((a, b) => a.v - b.v)
+        .map((r) => ({ value: format(r.v), label: r.s.name, color: r.s.highlight ? css("--bar") : css("--axis") }));
+      setTooltip(tip, new Date(`${dates[current]}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), rows);
+      const scale = container.clientWidth / width;
+      placeTooltip(container, tip, x(current) * scale, m.top * scale + 20);
+    };
+    const hide = () => { cross.setAttribute("visibility", "hidden"); tip.hidden = true; };
+    const hit = el("rect", { x: m.left, y: m.top, width: width - m.left - m.right, height: height - m.top - m.bottom, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (ev) => {
+      const box = svg.getBoundingClientRect();
+      const px = ((ev.clientX - box.left) / box.width) * width;
+      show(Math.round(((px - m.left) / (width - m.left - m.right)) * (dates.length - 1)));
+    });
+    hit.addEventListener("pointerleave", hide);
+    svg.addEventListener("focus", () => show(current));
+    svg.addEventListener("blur", hide);
+    svg.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowLeft") { show(current - 1); ev.preventDefault(); }
+      if (ev.key === "ArrowRight") { show(current + 1); ev.preventDefault(); }
+    });
+  };
+  observe(container, draw);
 }

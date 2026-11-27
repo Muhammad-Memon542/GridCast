@@ -1,6 +1,6 @@
 {
- "generated_at_utc": "2026-10-18T01:21:56+00:00",
- "code_git_sha": "c624d01",
+ "generated_at_utc": "2026-11-27T01:44:25+00:00",
+ "code_git_sha": "30282c0",
  "project": {
   "issue_time_local": "09:00",
   "quantiles": [
@@ -476,10 +476,35 @@
    ]
   }
  },
+ "rq1": {
+  "observed": {
+   "chow_f_mean": 75.89406671558233,
+   "chow_f_log_sd": 226.86526459579295,
+   "ks_d": 0.20513158265696418,
+   "abs_log_tail_ratio": 0.25399784980107804
+  },
+  "p_values": {
+   "chow_f_mean": 0.46938775510204084,
+   "chow_f_log_sd": 0.02040816326530612,
+   "ks_d": 0.673469387755102,
+   "abs_log_tail_ratio": 0.46938775510204084
+  },
+  "supported": false,
+  "registered_rule_supported": false,
+  "daily_mean": {
+   "before": 40.4853801369863,
+   "after": 68.11398766320785
+  },
+  "window": [
+   "2024-05-01",
+   "2026-04-30"
+  ]
+ },
+ "rq2_test": {},
  "status": {
-  "rq1": "Placebo reference ready; go-live verdict after the data gate (G1)",
+  "rq1": "Verdict: no break in price level (p = 0.47), but volatility shifted more than at any of 48 placebo dates (p = 0.020). Hypothesis (level and volatility) not supported",
   "rq2": "Specialist models tuned and validated; foundation models not started",
-  "rq3": "Not started; needs the foundation models",
-  "rq4": "Not started"
+  "rq3": "Not started; needs the foundation models (M4)",
+  "rq4": "Not started; battery simulation (M5)"
  }
 }

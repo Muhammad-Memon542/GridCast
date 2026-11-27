@@ -4,21 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GridCast · Ontario power price forecasts</title>
-<meta name="description" content="A machine-learning forecasting system that predicts Ontario's day-ahead electricity prices every morning, with calibrated uncertainty, and scores itself in public.">
+<meta name="description" content="A machine-learning system that forecasts Ontario's day-ahead electricity prices every morning, with calibrated uncertainty, and scores itself in public. Built by Muhammad Memon.">
+<meta property="og:title" content="GridCast: machine-learning forecasts of Ontario electricity prices">
+<meta property="og:description" content="Daily probabilistic forecasts published before the market's bid deadline and scored in public. LightGBM quantile regression, conformal calibration, pre-registered research.">
+<meta property="og:url" content="https://gridcast.muhammadmemon.ca/">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Big+Shoulders+Display:wght@700;800&display=swap">
 <link rel="stylesheet" href="assets/site.css">
 <script type="module" src="assets/app.js"></script>
 </head>
-<body data-page="forecast">
+<body data-page="home">
+<a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./">GridCast</a>
     <nav class="nav" aria-label="Sections">
-      <a href="./" aria-current="page">Forecast</a>
-      <a href="research.html" >Research</a>
-      <a href="methods.html" >Data &amp; methods</a>
+      <a href="./" aria-current="page">Overview</a>
+      <a href="./#forecast">Live forecast</a>
+      <a href="./#track">Track record</a>
+      <a href="research.html">Research</a>
+      <a href="methods.html">How it's built</a>
     </nav>
     <div class="top-links">
       <a href="https://github.com/Muhammad-Memon542/GridCast">Code</a>
@@ -27,64 +35,195 @@
     </div>
   </div>
 </header>
-<main class="wrap">
+<main id="main">
+
 <section class="hero">
-  <h1>Tomorrow's Ontario power prices, with honest uncertainty</h1>
-  <p>GridCast is a machine-learning forecasting system. Every morning at 9:00 Toronto time, before the day-ahead market's 10:00 bid deadline, it predicts the next day's 24 hourly Ontario electricity prices as a full probability distribution, then scores itself against the actual prices.</p>
-  <span class="preview-flag" id="preview-flag" hidden>Private preview: sample data, not published</span>
-</section>
-
-<section class="card" aria-labelledby="fc-title">
-  <h2 id="fc-title">Forecast for <span id="fc-day">–</span></h2>
-  <p class="sub">Day-ahead Ontario Zonal Price, $/MWh. Issued <span id="fc-issued">–</span> Toronto time · <a id="fc-record" href="#">verifiable record</a></p>
-  <div id="forecast-body">
-    <div class="tiles">
-      <div class="tile"><div class="label">Average of hourly medians</div><div class="value hero-figure" id="fc-avg">–</div><div class="note">per MWh</div></div>
-      <div class="tile"><div class="label">Most expensive hour (median)</div><div class="value" id="fc-peak">–</div><div class="note" id="fc-peak-note"></div></div>
-      <div class="tile"><div class="label">Cheapest hour (median)</div><div class="value" id="fc-low">–</div><div class="note" id="fc-low-note"></div></div>
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <p class="eyebrow">Machine learning · Probabilistic forecasting · Energy markets</p>
+      <h1>GridCast</h1>
+      <p class="lede">A machine-learning system I built that forecasts Ontario's electricity prices every morning, publishes the forecast before the market's 10:00 a.m. bidding deadline, and grades itself in public against the real prices.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#forecast">See today's forecast</a>
+        <a class="btn" href="#shows">What it demonstrates</a>
+        <a class="btn btn-ghost" href="https://github.com/Muhammad-Memon542/GridCast">Code on GitHub</a>
+      </div>
+      <span class="preview-flag" id="preview-flag" hidden>Private preview: local data, not published</span>
     </div>
-    <div class="chart" id="fc-chart" data-title="Tomorrow's hourly price forecast with 50%, 90% and 98% ranges"></div>
-    <ul class="legend" aria-label="Legend">
-      <li><span class="key-line key-median"></span>Median forecast</li>
-      <li><span class="key-rect key-b50"></span>50% range</li>
-      <li><span class="key-rect key-b90"></span>90% range</li>
-      <li><span class="key-rect key-b98"></span>98% range</li>
-      <li id="fc-actual-key" hidden><span class="key-line key-actual"></span>Actual price</li>
-    </ul>
-    <p class="result" id="fc-result" hidden></p>
-    <details class="table-view"><summary>View as table</summary><div class="table-scroll" id="fc-table"></div></details>
+    <figure class="hero-visual">
+      <div class="chart hero-chart" id="hero-chart" data-title="The latest forecast: 24 hourly prices with uncertainty bands"></div>
+      <figcaption id="hero-caption">The latest forecast, live from the public log</figcaption>
+    </figure>
   </div>
 </section>
 
-<section class="card" aria-labelledby="tr-title">
-  <h2 id="tr-title">Track record</h2>
-  <p class="sub">Published forecasts scored against actual day-ahead prices. Last 30 days unless fewer exist.</p>
-  <div class="tiles">
-    <div class="tile"><div class="label">Forecasts published</div><div class="value" id="tr-published">–</div></div>
-    <div class="tile"><div class="label">CRPS (lower is better)</div><div class="value" id="tr-crps">–</div></div>
-    <div class="tile"><div class="label">Average error of the median</div><div class="value" id="tr-mae">–</div></div>
-    <div class="tile"><div class="label">Hours inside the 90% range</div><div class="value" id="tr-cov">–</div><div class="note">target: 90%</div></div>
-  </div>
-  <div id="track-body"></div>
-  <ul class="legend" id="tr-legend" hidden aria-label="Legend">
-    <li><span class="key-line key-actual"></span>Actual price</li>
-    <li><span class="key-line key-median"></span>Median forecast</li>
-    <li><span class="key-rect key-b90"></span>90% range</li>
-  </ul>
-  <details class="table-view" id="tr-days" hidden><summary>Results by day</summary><div class="table-scroll" id="tr-table"></div></details>
-  <p class="sub" id="tr-notice"></p>
+<section class="wrap stats reveal" aria-label="Project at a glance">
+  <div class="stat"><div class="stat-value" id="st-days">–</div><div class="stat-label" id="st-days-label">daily forecasts in a row, none missed</div></div>
+  <div class="stat"><div class="stat-value" id="st-skill">–</div><div class="stat-label" id="st-skill-label">lower forecast error than reusing yesterday's prices</div></div>
+  <div class="stat"><div class="stat-value" id="st-cov">–</div><div class="stat-label">of live hours landed inside the 90% range (target: 90%)</div></div>
+  <div class="stat"><div class="stat-value" id="st-files">13,000+</div><div class="stat-label">market reports collected, versioned and validated</div></div>
 </section>
 
-<section class="card prose" aria-labelledby="how-title">
-  <h2 id="how-title">How it works</h2>
-  <ol>
-    <li><strong>Collect the data.</strong> A Python pipeline (httpx, lxml) on an Azure Linux server snapshots the grid operator's public market reports every hour and keeps every version, because most disappear after 30–90 days. Over 13,000 raw files so far, parsed into 12 validated tables (pandas, Pandera, Apache Parquet) and analysed with DuckDB SQL.</li>
-    <li><strong>Engineer features.</strong> Lagged prices, demand, generation by fuel, imports and exports, holidays, and weather forecasts for eight Ontario cities. Every input carries the time it became public, so the model only sees what was known at 9:00; property-based tests (pytest, Hypothesis) check this on every code change.</li>
-    <li><strong>Predict.</strong> A LightGBM gradient-boosted quantile regression model predicts 21 quantiles for every hour, with hyperparameters tuned by Optuna on validation data only. Conformalized quantile regression (CQR) then calibrates the ranges, so a 90% range holds about 90% of actual prices.</li>
-    <li><strong>Publish and score.</strong> Each forecast is committed to a public, append-only Git log before 10:00. Once the actual prices are out, it's scored with CRPS, mean absolute error and interval coverage, good days and bad.</li>
+<section class="wrap section reveal" id="shows" aria-labelledby="shows-title">
+  <p class="eyebrow">For recruiters</p>
+  <h2 id="shows-title" class="section-title">What this project demonstrates</h2>
+  <p class="section-sub">One person, end to end: from scraping a power-grid operator's reports to a statistically tested model running in production.</p>
+  <div class="skill-cards">
+    <article class="skill-card">
+      <h3><span class="glyph" aria-hidden="true">◆</span>Machine learning</h3>
+      <p>Gradient-boosted <strong>quantile regression</strong> (LightGBM) predicting 21 quantiles per hour, tuned with Optuna and calibrated with <strong>conformal prediction</strong>. LASSO regression, SARIMAX and neural forecasters as competitors.</p>
+    </article>
+    <article class="skill-card">
+      <h3><span class="glyph" aria-hidden="true">∑</span>Statistics</h3>
+      <p>Pre-registered hypotheses, <strong>Diebold–Mariano</strong> and Giacomini–White tests with Holm correction, model confidence sets, and structural-break tests calibrated against 48 placebo dates.</p>
+    </article>
+    <article class="skill-card">
+      <h3><span class="glyph" aria-hidden="true">▤</span>Data engineering</h3>
+      <p>A collector that has archived <strong>13,000+</strong> raw reports, parsed into 12 schema-validated tables (pandas, Pandera, Parquet, DuckDB), with point-in-time features and automated <strong>leakage tests</strong>.</p>
+    </article>
+    <article class="skill-card">
+      <h3><span class="glyph" aria-hidden="true">⚙</span>Production</h3>
+      <p>Runs unattended on an <strong>Azure</strong> Linux server: hourly collection, a 9:00 a.m. forecast, a 2:20 p.m. scorecard, every result committed to a public Git log. CI on every change.</p>
+    </article>
+    <article class="skill-card">
+      <h3><span class="glyph" aria-hidden="true">✓</span>Research integrity</h3>
+      <p>The test year stayed <strong>sealed in code</strong> until every model was frozen. Results are reported whatever they show, including the hypothesis that turned out <em>not</em> supported.</p>
+    </article>
+    <article class="skill-card">
+      <h3><span class="glyph" aria-hidden="true">◐</span>Communication</h3>
+      <p>This site: hand-built, accessible SVG charts with keyboard support and table views, plain-language summaries, and written reports for every result.</p>
+    </article>
+  </div>
+  <div class="author">
+    <div class="author-badge" aria-hidden="true">MM</div>
+    <div class="author-text">
+      <p><strong>Built by Muhammad Memon</strong>, Statistical Science (Specialist) at the University of Toronto.</p>
+      <p class="author-links">
+        <a href="https://muhammadmemon.ca">Portfolio</a>
+        <a href="https://muhammadmemon.ca/#resume">Resume</a>
+        <a href="https://www.linkedin.com/in/muhammad-memon22">LinkedIn</a>
+        <a href="https://github.com/Muhammad-Memon542">GitHub</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap section" id="forecast" aria-labelledby="fc-title">
+  <div class="card reveal">
+    <div class="card-head">
+      <div>
+        <p class="eyebrow">Live forecast</p>
+        <h2 id="fc-title">Forecast for <span id="fc-day">–</span></h2>
+        <p class="sub">Day-ahead Ontario Zonal Price, $/MWh. Issued <span id="fc-issued">–</span> Toronto time · <a id="fc-record" href="#">verifiable record</a></p>
+      </div>
+      <p class="countdown" id="countdown" aria-live="polite"></p>
+    </div>
+    <div id="forecast-body">
+      <div class="tiles">
+        <div class="tile"><div class="label">Average of hourly medians</div><div class="value hero-figure" id="fc-avg">–</div><div class="note">per MWh</div></div>
+        <div class="tile"><div class="label">Most expensive hour (median)</div><div class="value" id="fc-peak">–</div><div class="note" id="fc-peak-note"></div></div>
+        <div class="tile"><div class="label">Cheapest hour (median)</div><div class="value" id="fc-low">–</div><div class="note" id="fc-low-note"></div></div>
+      </div>
+      <div class="chart" id="fc-chart" data-title="Hourly price forecast with 50%, 90% and 98% ranges"></div>
+      <ul class="legend" aria-label="Legend">
+        <li><span class="key-line key-median"></span>Median forecast</li>
+        <li><span class="key-rect key-b50"></span>50% range</li>
+        <li><span class="key-rect key-b90"></span>90% range</li>
+        <li><span class="key-rect key-b98"></span>98% range</li>
+        <li id="fc-actual-key" hidden><span class="key-line key-actual"></span>Actual price</li>
+      </ul>
+      <p class="result" id="fc-result" hidden></p>
+      <details class="table-view"><summary>View as table</summary><div class="table-scroll" id="fc-table"></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="wrap section" id="track" aria-labelledby="tr-title">
+  <div class="card reveal">
+    <p class="eyebrow">Track record</p>
+    <h2 id="tr-title">Every forecast, scored against reality</h2>
+    <p class="sub">Each day is scored once IESO publishes the actual day-ahead prices, the afternoon before delivery. Last 30 days unless fewer exist.</p>
+    <div class="tiles">
+      <div class="tile"><div class="label">Forecasts published</div><div class="value" id="tr-published">–</div></div>
+      <div class="tile"><div class="label">CRPS (lower is better)</div><div class="value" id="tr-crps">–</div></div>
+      <div class="tile"><div class="label">Average error of the median</div><div class="value" id="tr-mae">–</div></div>
+      <div class="tile"><div class="label">Hours inside the 90% range</div><div class="value" id="tr-cov">–</div><div class="note">target: 90%</div></div>
+    </div>
+    <div id="track-body"></div>
+
+    <div class="explorer" id="explorer" hidden>
+      <div class="explorer-head">
+        <h3>Explore any day</h3>
+        <div class="segmented" role="group" aria-label="View">
+          <button type="button" data-view="day" aria-pressed="true">One day</button>
+          <button type="button" data-view="recent" aria-pressed="false">Last 30 days</button>
+        </div>
+      </div>
+      <p class="sub">Each square is one delivery day, shaded by its score (CRPS): the stronger the colour, the bigger the miss. Click a day to compare its forecast with what happened.</p>
+      <div class="grid-wrap">
+        <div id="day-grid"></div>
+        <div class="grid-legend" aria-hidden="true"><span>Closer</span><span class="day s1"></span><span class="day s2"></span><span class="day s3"></span><span class="day s4"></span><span class="day s5"></span><span>Bigger miss</span></div>
+      </div>
+      <p class="result" id="explorer-summary"></p>
+      <div class="chart" id="explorer-chart" data-title="Forecast against actual prices for the selected day"></div>
+      <ul class="legend" aria-label="Legend">
+        <li><span class="key-line key-actual"></span>Actual price</li>
+        <li><span class="key-line key-median"></span>Median forecast</li>
+        <li><span class="key-rect key-b50"></span>50% range</li>
+        <li><span class="key-rect key-b90"></span>90% range</li>
+      </ul>
+    </div>
+
+    <div class="two-col" id="diagnostics" hidden>
+      <div>
+        <h3>Is the uncertainty honest?</h3>
+        <p class="sub">If the forecast says 25% of prices fall below a line, about 25% should. Points on the dashed diagonal mean the stated uncertainty matches reality.</p>
+        <div class="chart" id="cal-chart" data-title="Calibration: forecast quantile level against observed share"></div>
+      </div>
+      <div>
+        <h3>When is it hardest?</h3>
+        <p class="sub">Average error of the median forecast by hour of the day (Eastern Standard Time). <span id="hour-note"></span></p>
+        <div class="chart" id="hour-chart" data-title="Average forecast error by hour of the day"></div>
+      </div>
+    </div>
+    <details class="table-view" id="tr-days" hidden><summary>Results by day</summary><div class="table-scroll" id="tr-table"></div></details>
+    <p class="sub" id="tr-notice"></p>
+  </div>
+</section>
+
+<section class="wrap section reveal" id="results" aria-labelledby="res-title">
+  <p class="eyebrow">Research</p>
+  <h2 id="res-title" class="section-title">What the research found</h2>
+  <p class="section-sub">Four research questions were registered before any model saw test data. Highlights so far:</p>
+  <div class="finding-cards" id="findings"></div>
+  <p><a class="btn" href="research.html">Read the full research</a></p>
+</section>
+
+<section class="wrap section reveal" id="how" aria-labelledby="how-title">
+  <p class="eyebrow">How it works</p>
+  <h2 id="how-title" class="section-title">From raw reports to a published forecast</h2>
+  <ol class="pipeline">
+    <li><span class="step-n">1</span><h3>Collect</h3><p>Every hour, a Python collector (httpx, lxml) archives the grid operator's public reports, keeping every version.</p></li>
+    <li><span class="step-n">2</span><h3>Validate</h3><p>Raw files become 12 typed, schema-checked tables (pandas, Pandera, Parquet), queried with DuckDB SQL.</p></li>
+    <li><span class="step-n">3</span><h3>Engineer features</h3><p>Lagged prices, demand, generation, interties, holidays and weather for eight cities, using only data public by 9:00 a.m.</p></li>
+    <li><span class="step-n">4</span><h3>Predict</h3><p>LightGBM quantile regression gives 21 quantiles per hour; conformal prediction calibrates the ranges.</p></li>
+    <li><span class="step-n">5</span><h3>Publish &amp; score</h3><p>The forecast is committed to a public Git log before 10:00 a.m., then scored when actual prices arrive.</p></li>
   </ol>
-  <p>In a rolling-origin backtest on held-out validation months, LightGBM beat LASSO regression (scikit-learn), SARIMAX (statsmodels) and naive baselines. The comparison and statistical tests are on the <a href="research.html">Research</a> page, and the full toolkit is on <a href="methods.html">Data &amp; methods</a>.</p>
+  <p><a class="btn" href="methods.html">Full methods and tools</a></p>
 </section>
+
+<section class="wrap section reveal" id="stack" aria-labelledby="stack-title">
+  <p class="eyebrow">Tech stack</p>
+  <h2 id="stack-title" class="section-title">Tools used</h2>
+  <div class="stack">
+    <div><h3>Modelling</h3><ul class="chips"><li>LightGBM</li><li>scikit-learn</li><li>statsmodels</li><li>PyTorch</li><li>neuralforecast</li><li>Optuna</li></ul></div>
+    <div><h3>Statistics</h3><ul class="chips"><li>SciPy</li><li>arch</li><li>ruptures</li><li>Hypothesis</li></ul></div>
+    <div><h3>Data</h3><ul class="chips"><li>Python 3.12</li><li>pandas</li><li>NumPy</li><li>DuckDB</li><li>Apache Parquet</li><li>Pandera</li><li>lxml</li><li>httpx</li></ul></div>
+    <div><h3>Production</h3><ul class="chips"><li>Azure Linux VM</li><li>systemd</li><li>GitHub Actions</li><li>Git</li><li>Cloudflare Workers</li><li>uv</li><li>mypy</li><li>Ruff</li><li>pytest</li></ul></div>
+    <div><h3>Front end</h3><ul class="chips"><li>JavaScript</li><li>SVG</li><li>HTML/CSS</li><li>matplotlib</li></ul></div>
+  </div>
+</section>
+
 </main>
 <footer class="foot">
   <div class="wrap">
