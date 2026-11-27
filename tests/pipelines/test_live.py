@@ -97,7 +97,16 @@ def test_scorecard(tmp_path: Path) -> None:
     assert hours[-1]["actual"] is None  # not yet published by IESO
     assert "Independent Electricity System Operator" in result["notice"]
     assert len(recent_hours(log, truth, days=1)) == 24
+    # quantiles run 30..70 in steps of 2; the actual (55) sits between levels 0.6 and 0.65
+    cal = {round(r["level"], 2): r["observed"] for r in result["calibration"]}
+    assert len(cal) == 21
+    assert (cal[0.5], cal[0.6], cal[0.65], cal[0.99]) == (0.0, 0.0, 1.0, 1.0)
+    hours_ = result["by_hour"]
+    assert [h["hour_ending"] for h in hours_] == list(range(1, 25))
+    assert all(h["mae"] == 5.0 and h["coverage_90"] == 1.0 and h["n"] == 1 for h in hours_)
     (tmp_path / "none").mkdir()
     empty = write_scorecard(tmp_path / "none", truth)
     assert empty["published_days"] == 0
     assert empty["recent_hours"] == []
+    assert empty["calibration"] == []
+    assert empty["by_hour"] == []

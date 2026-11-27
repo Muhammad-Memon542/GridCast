@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from gridcast.evaluate.metrics import crps, median_index
+from gridcast.timeutil.ieso import ts_to_delivery
 
 
 def load_log(log_dir: Path) -> pd.DataFrame:
@@ -55,7 +56,7 @@ def score_days(forecasts: pd.DataFrame, truth: pd.Series) -> pd.DataFrame:
     return pd.DataFrame(out, columns=["target_day", "crps", "mae", "coverage_80", "coverage_90"])
 
 
-def recent_hours(forecasts: pd.DataFrame, truth: pd.Series, days: int = 14) -> list[dict[str, Any]]:
+def recent_hours(forecasts: pd.DataFrame, truth: pd.Series, days: int = 60) -> list[dict[str, Any]]:
     """Hourly forecast band and actual for the last ``days`` published target days (for charts).
 
     Actuals come from DA OZP as known now; after live collection starts they are IESO data.
@@ -81,6 +82,68 @@ def recent_hours(forecasts: pd.DataFrame, truth: pd.Series, days: int = 14) -> l
             }
         )
     return rows
+
+
+def _scored(forecasts: pd.DataFrame, truth: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
+    """Every published hour that has an actual: quantiles wide by level, and the actual."""
+    if forecasts.empty:
+        return pd.DataFrame(), pd.Series(dtype="float64")
+    wide = forecasts.pivot_table(
+        index="ts_utc", columns="quantile", values="value", aggfunc="first"
+    )
+    wide = wide.sort_index()
+    y = wide.index.to_series().map(truth)
+    keep = y.notna().to_numpy()
+    return wide[keep], y[keep]
+
+
+def calibration(forecasts: pd.DataFrame, truth: pd.Series) -> list[dict[str, float]]:
+    """Reliability: for each quantile level, the share of actuals at or below that quantile.
+
+    A calibrated forecast has observed close to level at every level.
+    """
+    wide, y = _scored(forecasts, truth)
+    if wide.empty:
+        return []
+    yv = y.to_numpy()
+    return [
+        {"level": float(q), "observed": round(float((yv <= wide[q].to_numpy()).mean()), 4)}
+        for q in wide.columns
+    ]
+
+
+def by_hour(forecasts: pd.DataFrame, truth: pd.Series) -> list[dict[str, float | int]]:
+    """Error of the median and 90% coverage by hour-ending (EST), over all scored hours."""
+    wide, y = _scored(forecasts, truth)
+    if wide.empty:
+        return []
+    _, he = ts_to_delivery(pd.Series(pd.DatetimeIndex(wide.index)))
+    frame = pd.DataFrame(
+        {
+            "he": he.to_numpy(),
+            "err": (y - wide[0.5]).abs().to_numpy(),
+            "inside": ((y >= wide[0.05]) & (y <= wide[0.95])).to_numpy(),
+        }
+    )
+    grouped = frame.groupby("he").agg(
+        mae=("err", "mean"), coverage_90=("inside", "mean"), n=("err", "size")
+    )
+    columns = zip(
+        grouped.index.to_numpy(dtype="int64"),
+        grouped["mae"].to_numpy(dtype="float64"),
+        grouped["coverage_90"].to_numpy(dtype="float64"),
+        grouped["n"].to_numpy(dtype="int64"),
+        strict=True,
+    )
+    return [
+        {
+            "hour_ending": int(h),
+            "mae": round(float(m), 3),
+            "coverage_90": round(float(c), 4),
+            "n": int(n),
+        }
+        for h, m, c, n in columns
+    ]
 
 
 def summary(days: pd.DataFrame, published: int, now: datetime) -> dict[str, Any]:
@@ -121,6 +184,8 @@ def write_scorecard(log_dir: Path, truth: pd.Series, now: datetime | None = None
     )
     result = summary(days, published, now or datetime.now(UTC))
     result["recent_hours"] = recent_hours(forecasts, truth)
+    result["calibration"] = calibration(forecasts, truth)
+    result["by_hour"] = by_hour(forecasts, truth)
     result["notice"] = (
         "Actual prices: Copyright © 2004-2022 Independent Electricity System Operator, all rights"
         " reserved. This information is subject to the Terms of Use set out in the IESO's website"
