@@ -68,6 +68,10 @@ def build(
         "models": {label: sc.as_dict() for label, sc in scores.items()},
         "validation_crps": validation_crps,
         "o3": o3,
+        "daily_crps": {
+            label: {str(day): round(float(v), 4) for day, v in frame["crps"].items()}
+            for label, frame in losses.items()
+        },
     }
     out.with_suffix(".json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     out.parent.mkdir(parents=True, exist_ok=True)

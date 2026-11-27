@@ -124,11 +124,18 @@ def rq2_test() -> dict[str, Any]:
         target: {k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()}
         for target, r in data.get("o3", {}).items()
     }
+    daily = data.get("daily_crps", {})
+    dates = sorted({d for series in daily.values() for d in series})
+    race = {
+        LABELS.get(label.removesuffix("+cqr"), label): [series.get(d) for d in dates]
+        for label, series in daily.items()
+    }
     return {
         "window": data["window"],
         "champion": LABELS.get(str(data["champion"]).removesuffix("+cqr"), data["champion"]),
         "models": sorted(models, key=lambda r: r["crps"]),
         "o3": o3,
+        "race": {"dates": dates, "daily_crps": race},
     }
 
 
