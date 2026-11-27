@@ -105,15 +105,15 @@ a:hover { text-decoration-color: currentColor; }
 .hero { padding: 40px 0 8px; }
 .hero h1 { font: 800 clamp(34px, 6vw, 56px)/1.02 var(--display); margin: 0 0 10px; letter-spacing: 0.01em; }
 .hero p { margin: 0; color: var(--ink-2); max-width: 680px; }
-body[data-page="home"] .hero {
-  padding: 56px 0 28px;
+body[data-page="home"] .hero { position: relative; isolation: isolate; padding: 56px 0 28px; }
+/* the grid lives on its own layer, so fading it out never fades the hero's content */
+body[data-page="home"] .hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 48px,
     linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 48px 100%;
-  background-color: var(--page);
-  border-bottom: 1px solid var(--border);
-  mask-image: linear-gradient(to bottom, #000 70%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 36px; align-items: center; }
 body[data-page="home"] .hero h1 { font-size: clamp(56px, 9vw, 104px); line-height: 0.92; margin: 6px 0 16px; }
