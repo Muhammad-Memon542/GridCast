@@ -360,11 +360,12 @@ function renderFindings(site) {
   set("fi-before", money(site.rq1.daily_mean.before));
   set("fi-after", money(site.rq1.daily_mean.after));
 
-  const models = site.validation.models;
+  const test = site.rq2_test && site.rq2_test.models ? site.rq2_test : null;
+  const models = (test ? test.models : site.validation.models).map((m) => ({ ...m, model: m.model.replace("+cqr", "") }));
   const best = Math.min(...models.map((m) => m.crps));
   const worst = Math.max(...models.map((m) => m.crps));
   const t = $("fi-val");
-  t.innerHTML = "<thead><tr><th>Model</th><th>CRPS</th><th>MAE</th><th>90% cov.</th><th>90% width</th></tr></thead>";
+  t.innerHTML = "<thead><tr><th>Model</th><th>CRPS</th><th>MAE</th><th title=\"Share of prices inside the 90% interval\">Cov.</th><th title=\"Mean width of the 90% interval, $/MWh\">Width</th></tr></thead>";
   const tb = t.createTBody();
   for (const m of [...models].sort((a, b) => a.crps - b.crps)) {
     const r = tb.insertRow();
@@ -374,7 +375,7 @@ function renderFindings(site) {
     c.textContent = m.crps.toFixed(2);
     const bar = document.createElement("span");
     bar.className = "bar";
-    bar.style.width = `${(m.crps / worst) * 46}px`;
+    bar.style.width = `${(m.crps / worst) * 26}px`;
     if (m.crps !== best) bar.style.background = "rgba(148,163,184,.5)";
     c.appendChild(bar);
     r.insertCell().textContent = m.mae.toFixed(2);
@@ -383,6 +384,13 @@ function renderFindings(site) {
   }
   const by = Object.fromEntries(models.map((m) => [m.model, m.crps]));
   const gains = ["sarimax", "lear", "naive_d1"].filter((k) => by[k]).map((k) => 1 - by.lgbm / by[k]);
+  if (test) {
+    const w = test.window;
+    const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "UTC" });
+    set("fi-window", `${w.days} days, ${fmt(w.start)} to ${fmt(w.end)}`);
+    const o3 = test.o3 && test.o3["DA OZP"];
+    if (o3) set("k-o3", `−${Math.round((1 - o3.mae_ours / o3.mae_operator) * 100)}%`);
+  }
   if (gains.length) set("k-skill", `${Math.round(Math.min(...gains) * 100)}–${Math.round(Math.max(...gains) * 100)}%`);
 
   const pr = site.preregistration;
@@ -407,10 +415,10 @@ function bibtex() {
   title       = {Probabilistic Forecasting of Ontario Day-Ahead Electricity Prices after Market Renewal: A Pre-registered Study},
   institution = {Department of Statistical Sciences, University of Toronto},
   type        = {Technical report},
-  number      = {Version 2},
+  number      = {Version 3},
   year        = {2026},
   month       = dec,
-  url         = {https://gridcast.muhammadmemon.ca/report/GridCast_Technical_Report_v2.pdf}
+  url         = {https://gridcast.muhammadmemon.ca/report/GridCast_Technical_Report.pdf}
 }`;
   const pre = $("bibtex");
   pre.textContent = bib;

@@ -36,7 +36,7 @@
     </nav>
     <div class="nav-right">
       <a class="nav-link" href="https://github.com/Muhammad-Memon542/GridCast">Code</a>
-      <a class="btn btn-sm btn-primary" href="report/GridCast_Technical_Report_v2.pdf">Report (PDF)</a>
+      <a class="btn btn-sm btn-primary" href="report/GridCast_Technical_Report.pdf">Report (PDF)</a>
     </div>
   </div>
 </header>
@@ -72,8 +72,8 @@
   <div class="wrap kpis" aria-label="GridCast at a glance">
     <div class="kpi"><div class="kpi-value mono" id="k-days">–</div><div class="kpi-label" id="k-days-label">consecutive daily forecasts, none missed</div></div>
     <div class="kpi"><div class="kpi-value mono" id="k-cov">–</div><div class="kpi-label">of live prices inside the 90% interval (target 90%)</div></div>
-    <div class="kpi"><div class="kpi-value mono">−28%</div><div class="kpi-label">error of the median vs. the previous day's price (live, report v2)</div></div>
-    <div class="kpi"><div class="kpi-value mono" id="k-skill">–</div><div class="kpi-label">lower CRPS than SARIMAX, LEAR and the previous-day price (validation)</div></div>
+    <div class="kpi"><div class="kpi-value mono" id="k-o3">−38%</div><div class="kpi-label">error vs. the grid operator's own price forecast, issued 11 hours later (test year)</div></div>
+    <div class="kpi"><div class="kpi-value mono" id="k-skill">–</div><div class="kpi-label">lower CRPS than LEAR, SARIMAX and the previous-day price (392-day test year)</div></div>
   </div>
 </section>
 
@@ -159,7 +159,7 @@
     <header class="section-head">
       <p class="eyebrow">03 · Findings</p>
       <h2 id="fi-title">What the study has found so far.</h2>
-      <p class="section-sub">Pre-registered results, reported whether or not they support the hypothesis. Headline test-window results stay sealed until the frozen models are approved.</p>
+      <p class="section-sub">Pre-registered results, reported whether or not they support the hypothesis. The test year was scored once, with every model frozen six weeks before.</p>
     </header>
 
     <div class="findings">
@@ -171,10 +171,11 @@
       </article>
 
       <article class="finding">
-        <p class="finding-tag">RQ2 (validation) · Which model forecasts best?</p>
-        <h3>Gradient-boosted quantiles with conformal calibration beat every benchmark.</h3>
+        <p class="finding-tag">RQ2 · Test year · Which model forecasts best?</p>
+        <h3>Gradient-boosted quantiles with conformal calibration beat every benchmark out of sample.</h3>
         <div class="table-scroll"><table class="table" id="fi-val"></table></div>
-        <p>123 days, July to October 2025. All models reach roughly nominal coverage; the winner's intervals are 25–34% narrower. Every difference from LightGBM is significant after Holm correction (Diebold–Mariano). LightGBM was tuned on this window and the others were not, so the live record is the cleaner test.</p>
+        <p class="mini-note">Cov.: share of prices inside the 90% interval. Width: its mean width, $/MWh.</p>
+        <p><span id="fi-window">392 days, November 2025 to November 2026</span>, including a winter cold snap. LightGBM is the only model in the 90% confidence set and every gap is significant after Holm correction. Its median is no better than LEAR's: the gain is sharper intervals at the same coverage. During the January cold snap, yesterday's price beat every model.</p>
       </article>
 
       <article class="finding">
@@ -182,7 +183,7 @@
         <h3>Calibrated overall, with a slight upward lean in the middle.</h3>
         <div class="bigstats">
           <div><div class="bigstat mono">89.5%</div><div class="bigstat-label">of 1,248 live hours inside the 90% interval (95% CI 85–93%)</div></div>
-          <div><div class="bigstat mono">57.7%</div><div class="bigstat-label">fell below the median, vs. 50% ideal: forecasts lean slightly high</div></div>
+          <div><div class="bigstat mono">57.7%</div><div class="bigstat-label">fell below the median, vs. 50% ideal: a slight lean high, not seen on the test year (51.0%)</div></div>
           <div><div class="bigstat mono">14.3%</div><div class="bigstat-label">of the top 5% of prices broke the 95% quantile: spikes remain hard</div></div>
         </div>
         <p>Live period 19 October to 9 December 2026, as analysed in the technical report.</p>
@@ -195,21 +196,21 @@
 <section class="section" id="report" aria-labelledby="re-title">
   <div class="wrap report">
     <div class="report-stack" aria-hidden="true">
-      <img src="report/page-11.jpg" alt="" class="sheet s3" loading="lazy" width="720" height="932">
-      <img src="report/page-8.jpg" alt="" class="sheet s2" loading="lazy" width="720" height="932">
+      <img src="report/page-12.jpg" alt="" class="sheet s3" loading="lazy" width="720" height="932">
+      <img src="report/page-10.jpg" alt="" class="sheet s2" loading="lazy" width="720" height="932">
       <img src="report/page-1.jpg" alt="" class="sheet s1" loading="lazy" width="720" height="932">
     </div>
     <div class="report-copy">
       <p class="eyebrow">04 · Technical report</p>
       <h2 id="re-title">Probabilistic Forecasting of Ontario Day-Ahead Electricity Prices after Market Renewal: A Pre-registered Study</h2>
-      <p class="report-meta mono">Version 2 · 8 December 2026 · 16 pages · Muhammad Memon, University of Toronto</p>
-      <p>The full study: the market and its data, the pre-registered design, the models and conformal calibration, the structural-break analysis, validation and live results, and an honest list of limitations. Every number comes from a results file in the repository.</p>
+      <p class="report-meta mono">Version 3 · 8 December 2026 · 21 pages · Muhammad Memon, University of Toronto</p>
+      <p>The full study: the market and its data, the pre-registered design, the models and conformal calibration, the structural-break analysis, a 392-day pre-registered test year with the grid operator as a benchmark, live results, and an honest list of limitations. Every number comes from a results file in the repository.</p>
       <ol class="toc">
         <li>Introduction</li><li>Related work</li><li>Market and data</li><li>Study design</li><li>Methods</li>
         <li>Results</li><li>Discussion</li><li>Limitations</li><li>Conclusion and next steps</li>
       </ol>
       <div class="cta">
-        <a class="btn btn-primary" href="report/GridCast_Technical_Report_v2.pdf">Download PDF</a>
+        <a class="btn btn-primary" href="report/GridCast_Technical_Report.pdf">Download PDF</a>
         <a class="btn" href="https://github.com/Muhammad-Memon542/GridCast/blob/main/paper/report.tex">LaTeX source</a>
         <button class="btn btn-ghost" type="button" id="cite-btn">Copy BibTeX</button>
       </div>
@@ -241,7 +242,7 @@
       <div>
         <p class="eyebrow">Pre-registration</p>
         <h3>The analysis was fixed before any model saw data.</h3>
-        <p>Research questions, hypotheses, data splits, metrics and decision rules were committed and hashed first. The test window is sealed in code until the frozen configurations are approved.</p>
+        <p>Research questions, hypotheses, data splits, metrics and decision rules were committed and hashed first. A seal in code kept the test year closed until the configurations were frozen and approved; it was opened once, on 26 November 2026.</p>
       </div>
       <dl class="hash mono">
         <div><dt>Registered</dt><dd id="pr-date">2026-10-15</dd></div>

@@ -271,3 +271,6 @@ h3 { margin: 0; letter-spacing: -0.015em; }
 .stub-eyebrow { justify-content: center; }
 .findings > *, .split > *, .hero-grid > *, .report > * { min-width: 0; }
 .finding .table-scroll { max-width: 100%; }
+.finding .table th, .finding .table td { padding: 8px 5px; }
+.finding .table .bar { margin-left: 6px; }
+.finding .table td:first-child { white-space: normal; }
