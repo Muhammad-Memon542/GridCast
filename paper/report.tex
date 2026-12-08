@@ -1,146 +1,587 @@
 \documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
+\usepackage[letterpaper,margin=1in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{tabularx}
 \usepackage{graphicx}
-\usepackage{caption}
-\usepackage[hidelinks]{hyperref}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
 \usepackage{xcolor}
-\usepackage{natbib}
-\setcitestyle{authoryear,round}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage[round,authoryear]{natbib}
+\usepackage{enumitem}
+\usepackage{siunitx}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\crps}{\mathrm{CRPS}}
 
-\title{\textbf{GridCast: Pre-registered Probabilistic Forecasting of Ontario Day-Ahead Electricity Prices After Market Renewal}\\[4pt]
-\large Technical report, interim results (validation and live out-of-sample)}
-\author{Muhammad Memon\\University of Toronto, Department of Statistical Sciences (undergraduate)\\\href{mailto:muhammadmemon542@gmail.com}{muhammadmemon542@gmail.com}}
-\date{December 2026}
+\title{\textbf{Probabilistic Forecasting of Ontario Day-Ahead\\Electricity Prices after Market Renewal:\\A Pre-registered Study}}
+\author{Muhammad Memon\\[2pt]
+\small Department of Statistical Sciences, University of Toronto\\
+\small \href{mailto:muhammadmemon542@gmail.com}{muhammadmemon542@gmail.com}}
+\date{\small Technical report, version 2 \quad$\cdot$\quad 8 December 2026\\[2pt]
+Interim results: validation window and live out-of-sample period. The test window is sealed.}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-On 1 May 2025 Ontario replaced its uniform hourly electricity price with a day-ahead market and locational pricing (``Market Renewal''). GridCast studies forecasting in this new market under a pre-registered design: research questions, data splits, metrics and decision rules were fixed and hashed before any model was fit. This interim report covers two parts of the study. First, a placebo-calibrated structural-break analysis finds that the redesign did \emph{not} shift the price level by more than ordinary year-to-year variation (calibrated $p=0.47$), but coincided with a rise in within-day volatility larger than at any of 48 placebo dates in the old market ($p=0.020$); the pre-registered joint hypothesis is therefore not supported. Second, LightGBM quantile regression with rolling conformalized quantile regression (CQR) produces 21-quantile forecasts of the next day's 24 hourly prices. On the validation window it achieves a CRPS of 3.82, 16--26\% lower than SARIMAX, LEAR and naive baselines (multivariate Diebold--Mariano, Holm-adjusted $p<10^{-3}$), with 90\% intervals covering 89.8\% of outcomes; it is the only model in the 90\% model confidence set. Over 52 consecutive live forecasts issued before the 10:00 bid deadline, out-of-sample CRPS is 3.39 and 90\% coverage is 89.5\%. Test-window results remain sealed until the configurations are frozen and approved.
+\noindent On 1 May 2025 Ontario replaced its uniform real-time electricity price with a day-ahead market and locational pricing. We study price forecasting in the redesigned market under a pre-registered design: research questions, data splits, metrics and decision rules were fixed and hashed before any model was fitted. This report covers two of four registered questions. First, a structural-break analysis calibrated against 48 placebo dates in the old market finds that the redesign did not shift the price level by more than ordinary year-to-year variation (calibrated $p = 0.47$), but coincided with an increase in within-day volatility larger than at every placebo date ($p = 0.020$); the registered joint hypothesis is not supported. Second, we forecast the next day's 24 hourly day-ahead zonal prices as 21 quantiles, using LightGBM quantile regression calibrated by rolling conformalized quantile regression. On a 123-day validation window it attains a CRPS of \$3.82/MWh, 16--26\% below SARIMAX, LEAR and the previous-day benchmark (multivariate Diebold--Mariano tests, Holm-adjusted $p < 10^{-3}$), with 90\% central intervals covering 89.8\% of outcomes, and it is the only member of the 90\% model confidence set. Over 52 consecutive live forecasts published before the 10:00 bid deadline (1,248 hours), the out-of-sample CRPS is \$3.39/MWh, the 90\% intervals cover 89.5\% of prices, and the median is 28\% more accurate than the previous day's price. Live diagnostics also show a mild upward bias in the median. Test-window results will be reported once the frozen configurations are approved.
+
+\medskip\noindent\textbf{Keywords:} electricity price forecasting; probabilistic forecasting; conformal prediction; quantile regression; structural change; pre-registration.
 \end{abstract}
 
 \section{Introduction}
-Day-ahead electricity prices are volatile, heavy-tailed and sometimes negative, which makes point forecasts a poor basis for decisions such as bidding or battery scheduling \citep{weron2014}. Probabilistic forecasts, evaluated with proper scoring rules \citep{gneiting2007}, give decision makers a calibrated view of risk. Market redesigns add a further difficulty: models trained on the old market may not transfer, and the new market has little history.
+\label{sec:intro}
 
-Ontario's Market Renewal Program went live on 1 May 2025. GridCast asks four pre-registered questions about the redesigned market: (RQ1) did price behaviour change at go-live; (RQ2) do zero-shot time-series foundation models match tuned specialist models; (RQ3) which approach recovers fastest after a redesign; and (RQ4) does better uncertainty quantification translate into battery revenue. This report presents RQ1 in full and the specialist-model part of RQ2 on validation and live data.
+Day-ahead electricity prices are volatile, heavy-tailed and seasonal, and they react sharply to weather, outages and fuel prices \citep{weron2014}. A point forecast is a poor basis for the decisions that depend on them, such as bidding a battery into the market or hedging a load. A probabilistic forecast, scored with a proper scoring rule, tells its user how much to trust each number \citep{gneiting2007,gneiting2007b,nowotarski2018}.
 
-\paragraph{Contributions.} (i) A public, versioned dataset pipeline that records when each market report became available, so that every feature respects the information set at issue time; (ii) a placebo-calibrated test of the redesign's effect that corrects a 20\% false-positive rate in the originally registered rule; (iii) a calibrated probabilistic forecaster with a live, append-only track record.
+Market redesigns add a second difficulty. A model trained on the old market may not transfer, and the new market has little history. Ontario's Market Renewal Program, which went live on 1 May 2025, introduced a financially binding day-ahead market and replaced the Hourly Ontario Energy Price (HOEP), a uniform real-time price, with the Ontario Zonal Price (OZP), a load-weighted average of locational marginal prices. Published work on Ontario price forecasting predates the redesign \citep{zareipour2006,ehsani2024}.
 
-\section{Data and forecasting task}
-\paragraph{Target.} The day-ahead Ontario Zonal Price (OZP) for each of the 24 delivery hours of day $D$, in \$/MWh.
-\paragraph{Issue time and information set.} Forecasts are issued at 09:00 Toronto time on $D-1$, before the day-ahead bid window closes at 10:00. Only data whose recorded availability time precedes the issue time may enter a feature; automated leakage tests enforce this.
-\paragraph{Sources.} An hourly collector on a cloud server snapshots the system operator's public reports (most are online for only 30--90 days) and keeps every published version; together with a licensed backfill of earlier vintages, the pipeline parses over 13{,}000 raw files into validated tables. Features include lagged day-ahead prices ($D-1$, $D-2$, $D-3$, $D-7$), lagged real-time prices, demand and generation by fuel type, intertie flows and weather forecasts for eight Ontario cities.
-\paragraph{Splits.} Old market 2019-01-01 to 2025-04-30 (RQ1 only); validation 2025-05-01 to 2025-10-31 (tuning, calibration and model selection); test from 2025-11-01 (sealed in code until configurations are frozen); live out-of-sample from the first public forecast on 2026-10-19.
+GridCast asks four pre-registered questions about the redesigned market:
+\begin{description}[leftmargin=2.6em,labelwidth=2.2em,font=\normalfont\bfseries]
+\item[RQ1] Did price behaviour change at go-live, in level, volatility and tails?
+\item[RQ2] Do zero-shot time-series foundation models match tuned specialist models?
+\item[RQ3] After a redesign, which approach recovers baseline accuracy with the least new data?
+\item[RQ4] Does better uncertainty quantification earn a battery more revenue?
+\end{description}
+This interim report presents RQ1 in full and the specialist-model part of RQ2 on the validation window and on live data. Its contributions are:
+\begin{enumerate}
+\item A point-in-time data pipeline that records when each market report became public, with automated tests that no feature uses information published after the forecast's issue time (Section~\ref{sec:data}).
+\item A placebo-calibrated test of the redesign's effect. The originally registered rule declared a break at one in five old-market dates where nothing changed; calibrating each statistic against 48 placebo dates separates the redesign from ordinary drift (Sections~\ref{sec:rq1-methods} and \ref{sec:rq1-results}).
+\item A calibrated probabilistic forecaster for the new day-ahead price, compared with standard benchmarks under multiple-comparison control, and run live with an append-only public record (Sections~\ref{sec:val-results} and \ref{sec:live-results}).
+\end{enumerate}
+
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:data} describes the market and the data, Section~\ref{sec:design} the study design and Section~\ref{sec:methods} the methods. Section~\ref{sec:results} reports results, Section~\ref{sec:discussion} discusses them and Section~\ref{sec:limitations} lists limitations. Appendices give configurations and supplementary tables.
+
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Electricity price forecasting.} \citet{weron2014} reviews point forecasting and \citet{nowotarski2018} probabilistic methods. \citet{lago2021} propose an open benchmark in which LEAR, a LASSO-estimated autoregression on variance-stabilised prices \citep{uniejewski2016}, and a deep neural network serve as reference models; we follow their recommendations on transforms, benchmarks and the Diebold--Mariano test. The Global Energy Forecasting Competition 2014 made pinball-loss evaluation of quantile forecasts standard in energy forecasting \citep{hong2016}. For Ontario, \citet{zareipour2006} forecast the HOEP from public market information, and \citet{ehsani2024} applied a convolutional-recurrent hybrid to 2022 HOEP data. We know of no published study of the post-2025 day-ahead OZP.
+
+\paragraph{Quantile regression and gradient boosting.} Linear quantile regression goes back to \citet{koenker1978}. Gradient-boosted trees trained with the pinball loss \citep{ke2017} give flexible and fast quantile models, but no coverage guarantee, and separately fitted quantiles can cross.
+
+\paragraph{Conformal prediction.} Conformal methods turn any predictor into prediction sets with finite-sample coverage under exchangeability \citep{vovk2005}. Conformalized quantile regression (CQR) widens or narrows a pair of quantile estimates by a calibrated margin \citep{romano2019}. Time series break exchangeability, which has motivated weighted and adaptive variants \citep{gibbs2021,xu2021,zaffran2022,barber2023} and theory that bounds the loss of coverage under temporal dependence \citep{barber2026}. \citet{kath2021} apply conformal intervals to day-ahead and intraday power prices.
+
+\paragraph{Structural change.} The Chow test checks a known break date \citep{chow1960}; \citet{bai1998} treat multiple unknown breaks, and PELT detects change points in linear time \citep{killick2012}. With dependent, drifting series, nominal $p$-values at a single candidate date can be badly miscalibrated, which motivates the placebo approach used here.
+
+\paragraph{Forecast evaluation and pre-registration.} We use proper scoring rules \citep{gneiting2007}, the Diebold--Mariano test \citep{diebold1995} with Holm's correction \citep{holm1979}, and the model confidence set \citep{hansen2011}. Pre-registration is standard in clinical trials and increasingly common in the social sciences \citep{nosek2018}, but rare in forecasting; we use it to keep the test window untouched by model development.
+
+\section{Market and data}
+\label{sec:data}
+
+\subsection{The Ontario market after Market Renewal}
+
+Before 1 May 2025 Ontario settled energy at the HOEP, a single province-wide real-time price. Since go-live, the Independent Electricity System Operator (IESO) runs a day-ahead market whose bid window closes at 10:00 Eastern Prevailing Time (EPT) on the day before delivery ($D-1$), with results published at about 13:30 EPT. Prices are capped at \$2{,}000/MWh and floored at $-\$100$/MWh. Our target is the day-ahead OZP for each of the 24 delivery hours of day $D$. IESO reports index hours as hour-ending 1--24 on Eastern Standard Time (UTC$-5$) all year, which we confirmed through the daylight-saving change of 1 November 2026.
+
+\subsection{Sources}
+
+Table~\ref{tab:sources} lists the data used. Most IESO reports stay online for only 30 to 90 days, so an hourly collector on a cloud server archives every published version of each report. Day-ahead and pre-dispatch price history from May 2025 until collection began comes from Grid Status, whose day-ahead prices match IESO's own files exactly on all 2,251 overlapping hours.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Data sources. ``Available'' is when a value may first enter a feature. For IESO files it is the later of the file's creation stamp and its first appearance on the server plus one minute; for files without a usable stamp, the conservative rule shown.}
+\label{tab:sources}
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Dataset & Use & Available \\
+\midrule
+Day-ahead OZP (IESO; Grid Status history) & Target; lagged prices & ${\approx}$13:30 EPT on $D-1$ \\
+Real-time OZP, 5-minute (IESO) & Lagged real-time prices; RQ1 & Shortly after each hour \\
+HOEP (IESO) & RQ1 (old market) & 08:00 EST next day \\
+Ontario demand (IESO) & Lagged demand & 08:00 EST next day \\
+Generator output and capability (IESO) & Lagged supply by fuel & 06:30 EST next day \\
+Intertie flows (IESO) & Lagged imports and exports & 08:30 EST next day \\
+Weather forecasts, 8 cities (Open-Meteo, GFS) & Exogenous drivers & Run time of each forecast \\
+Ontario public holidays & Calendar & Known in advance \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Point-in-time availability}
+
+Every row in the processed tables carries an availability timestamp. A single function filters each input to rows published by the issue time before any feature is built, and continuous-integration tests check that no feature's latest input is newer than its issue time. Weather features come from the Open-Meteo Previous Runs archive, which keeps each forecast as it was issued, so historical features use the forecast that existed at the time rather than later observations.
+
+\subsection{Data quality}
+
+Table~\ref{tab:dq} summarises coverage. One delivery day (22 May 2025) has no published day-ahead prices; it is left missing and excluded from scoring, never imputed. Of 134 day-ahead delivery days collected directly from IESO, one was re-published, with prices identical to the original. Over the post-redesign period the day-ahead OZP stayed between \$0 and \$644/MWh, while real-time prices reached the $-\$100$ floor five times.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Coverage of the main hourly series (data-quality report of 26 November 2026).}
+\label{tab:dq}
+\begin{tabular}{@{}lllrr@{}}
+\toprule
+Series & First hour (UTC) & Last hour (UTC) & Hours & Missing \\
+\midrule
+Day-ahead OZP & 2025-05-03 05:00 & 2026-11-28 04:00 & \num{13752} & 24 \\
+Real-time OZP, hourly & 2025-05-01 08:00 & 2026-11-26 20:00 & \num{13786} & 3 \\
+HOEP & 2019-01-01 05:00 & 2025-05-01 04:00 & \num{55488} & 0 \\
+Ontario demand & 2019-01-01 05:00 & 2026-11-26 05:00 & \num{69264} & 1 \\
+Intertie totals & 2019-01-01 05:00 & 2026-11-26 04:00 & \num{69264} & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Study design}
+\label{sec:design}
+
+\subsection{Pre-registration}
+
+The pre-registration was committed on 15 October 2026, before any model was fitted, and tagged \texttt{prereg-v1.0}; the commit hash and the file's SHA-256 hash are published in the repository. It fixes the research questions, hypotheses and decision rules, the issue time, the quantile levels, the data splits, the metrics and the statistical procedures. Later changes are allowed only as dated amendments committed before the test window is touched, or as deviations reported alongside the results. There are two substantive amendments: the placebo calibration of RQ1 (Section~\ref{sec:rq1-methods}), and a disclosure that data-quality checks exposed summary statistics and a few dozen individual test-window values, although no model was fitted, tuned or scored on them. A code-level seal blocks scoring on the test window until the configurations are frozen and approved.
+
+\subsection{Splits}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Pre-registered data splits (inclusive dates).}
+\label{tab:splits}
+\begin{tabularx}{\linewidth}{@{}llY@{}}
+\toprule
+Split & Dates & Use \\
+\midrule
+Old market & 2019-01-01 to 2025-04-30 & RQ1; transfer experiments (RQ3) \\
+Validation & 2025-05-01 to 2025-10-31 & Tuning, conformal calibration, model selection \\
+Test & 2025-11-01 onward & All headline RQ2--RQ4 results; never used for tuning (sealed) \\
+Live & 2026-10-19 onward & Public out-of-sample record; never used for tuning \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:splits} gives the splits. Within the validation split, models are scored from 1 July to 31 October 2025, which leaves at least 59 days of training data before the first scored day.
 
 \section{Methods}
-\subsection{RQ1: did the redesign change price behaviour?}
-Because the old uniform price (HOEP) and the new zonal price are different quantities, RQ1 compares HOEP before go-live with the hourly-averaged real-time zonal price after, using 12-month windows on each side. The registered rule required four tests to reject: a Chow test \citep{chow1960} on the daily mean and on the daily log standard deviation, a detected change point within $\pm$30 days of go-live (PELT; \citealp{killick2012}), a Kolmogorov--Smirnov test on hourly prices, and non-overlapping bootstrap intervals for the Hill tail index \citep{hill1975}.
+\label{sec:methods}
 
-Before running RQ1, a placebo check applied the same rule at five dates in the old market where nothing changed. It declared a break at one of them (a 20\% false-positive rate against a nominal 5\%), because year-to-year drift alone makes the Chow and KS tests reject. A dated amendment, committed before the real run, therefore made the headline verdict \emph{placebo-calibrated}: each statistic at go-live is compared with the same statistic at 48 monthly placebo dates (2020-05 to 2024-04), with calibrated $p = (1 + \#\{\text{placebos} \ge \text{go-live}\})/49$. A break is supported if $p<0.05$ for both the level and volatility statistics. The registered rule is still reported unchanged.
+\subsection{RQ1: structural change at go-live}
+\label{sec:rq1-methods}
 
-\subsection{Forecasting models}
-All models are refit on an expanding window of post-redesign data in a rolling-origin backtest.
-\begin{itemize}\itemsep 0pt
-\item \textbf{Naive} $D-1$ and $D-7$: the same hour one day or one week earlier.
-\item \textbf{LEAR} \citep{lago2021}: LASSO-estimated autoregression on asinh-transformed prices, ensembled over calibration windows.
-\item \textbf{SARIMAX}: seasonal ARIMA with exogenous regressors.
-\item \textbf{LightGBM quantile regression} \citep{ke2017}: one gradient-boosted model per quantile level $\tau \in \{0.01, 0.05, 0.10, \dots, 0.95, 0.99\}$ on the asinh-normalised target, with hyperparameters tuned by Optuna on validation only. Quantiles are sorted per hour to remove crossing.
+Because the HOEP and the OZP are different quantities, RQ1 compares the HOEP before go-live with the real-time OZP averaged to hourly after it, using 12-month windows on each side (8,760 and 8,746 hours). The registered rule declares a break if all of the following hold: a Chow test at 1 May 2025 rejects at the 5\% level for the daily mean and for the daily log standard deviation; a detected change point lies within 30 days of go-live; a Kolmogorov--Smirnov (KS) test rejects equality of the hourly price distributions; and bootstrap confidence intervals for the Hill tail index \citep{hill1975} do not overlap.
+
+Before the real analysis, we applied the same rule at five placebo dates (1 May of 2020 to 2024), all inside the old market. It declared a break at one of them (2022, during the gas-price surge), a false-positive rate of about 20\% against a nominal 5\%: year-on-year drift alone makes the Chow and KS tests reject. A dated amendment therefore made the headline verdict placebo-calibrated. For each statistic $S$ (the Chow $F$ for the daily mean, the Chow $F$ for the daily log standard deviation, the KS distance, and $|\log(\hat\alpha_{\text{after}}/\hat\alpha_{\text{before}})|$ for the Hill index $\hat\alpha$), we compute $S$ at go-live and at the first of every month from May 2020 to April 2024 (48 placebo dates, each with 12-month windows inside the old market), and define
+\begin{equation}
+p_{\text{cal}} = \frac{1 + \#\{\text{placebos with } S_{\text{placebo}} \ge S_{\text{go-live}}\}}{1 + 48}.
+\end{equation}
+A break is supported if $p_{\text{cal}} < 0.05$ for both the level and the volatility statistics. The registered rule is still computed and reported (Appendix~\ref{app:rq1}).
+
+\subsection{Forecasting task and features}
+
+At 09:00 Toronto time on $D-1$, each model outputs 21 quantiles of the day-ahead OZP for each hour of $D$, at the levels\[\mathcal{T} = \{0.01,\ 0.05,\ 0.10,\ 0.15,\ \dots,\ 0.90,\ 0.95,\ 0.99\}.\] Table~\ref{tab:features} lists the features. All lags are matched by hour. The day-ahead price for $D-1$ is already known at issue time, because day-ahead results for $D-1$ are published on $D-2$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Features (one row per delivery hour).}
+\label{tab:features}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Group & Features \\
+\midrule
+Calendar & Day of week, month, Ontario holiday, weekend \\
+Day-ahead price & OZP at $D-1$, $D-2$, $D-3$ and $D-7$ for the same hour; daily mean, maximum and minimum of each lagged day \\
+Real-time price & Hourly real-time OZP at $D-2$, with its daily summaries \\
+Demand & Ontario demand at $D-2$ \\
+Supply & Output at $D-2$ of nuclear, gas, hydro, wind and solar units; nuclear and gas capability \\
+Interties & Total flow, scheduled imports and scheduled exports at $D-3$ \\
+Weather & Forecast temperature, dew point, 100\,m wind speed, cloud cover and shortwave radiation, averaged over eight Ontario cities; the most recent run available at issue (lead of 1 to 2 days) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Models}
+
+All models are refit on an expanding window of post-redesign data in a rolling-origin backtest: LightGBM weekly, the others daily. Prices are variance-stabilised with
+\begin{equation}
+z = \operatorname{asinh}\!\left(\frac{x - \operatorname{med}(x)}{1.4826\,\operatorname{MAD}(x)}\right),
+\end{equation}
+with the median and median absolute deviation (MAD) estimated on each training window \citep{uniejewski2016}. Because quantiles are equivariant under monotone maps, quantile forecasts of $z$ map back to prices exactly.
+
+\begin{itemize}
+\item \textbf{Naive $D-1$ and $D-7$:} the price in the same hour one day or one week earlier.
+\item \textbf{LEAR} \citep{lago2021}: one LASSO regression per hour, with the penalty chosen by AIC, on the price lags and five exogenous variables (temperature, wind speed, solar radiation, demand and real-time price), averaged over calibration windows of 56, 84, 182 and 364 days. The original uses windows of up to four years, which the new market does not have.
+\item \textbf{SARIMAX:} for each hour, a $(1,0,1)\times(1,0,1)_7$ model with a constant on the normalised daily series, with temperature and lagged demand as regressors. Not tuned.
+\item \textbf{LightGBM quantile regression} \citep{ke2017}: one gradient-boosted model per quantile level, trained with the pinball loss on all features. Hyperparameters were chosen with Optuna \citep{akiba2019} in 25 trials on the validation window (Appendix~\ref{app:config}). Quantiles are sorted within each hour to remove crossing.
 \end{itemize}
-Point models are given predictive distributions from rolling out-of-sample residuals. The LightGBM quantiles are calibrated by rolling conformalized quantile regression \citep{romano2019}: for each symmetric pair $(\tau, 1-\tau)$ with $\alpha = 2\tau$, the conformity score of a past forecast is $E=\max(\hat q_\tau - y,\ y - \hat q_{1-\tau})$, and both quantiles of a new forecast move by the finite-sample-corrected $(1-\alpha)$ empirical quantile of $E$ over the last 56 days whose outcomes were public at issue time. The median is not changed.
+
+The naive, LEAR and SARIMAX models produce a median, and their quantiles come from their own out-of-sample residuals over the previous 56 days. All quantiles are clipped to the settlement bounds of $-\$100$ and \$2{,}000/MWh.
+
+\subsection{Conformal calibration}
+
+LightGBM's raw quantiles are calibrated by rolling CQR \citep{romano2019}. For each symmetric pair $(\tau, 1-\tau)$ with $\tau < 0.5$ and nominal miscoverage $\alpha = 2\tau$, the conformity score of a past forecast with outcome $y$ is
+\begin{equation}
+E = \max\{\hat q_\tau - y,\; y - \hat q_{1-\tau}\}.
+\end{equation}
+Let $E_1, \dots, E_n$ be the scores of the raw forecasts for the last 56 days whose outcomes were public at issue time, and let $\hat m_\alpha$ be their empirical quantile at level $\lceil (n+1)(1-\alpha) \rceil / n$. The calibrated interval is $[\hat q_\tau - \hat m_\alpha,\ \hat q_{1-\tau} + \hat m_\alpha]$, which narrows the raw interval when $\hat m_\alpha < 0$. The median is unchanged, and calibration starts once 14 days of history exist.
+
+Scores must come from \emph{raw} past forecasts. Calibrating on already-calibrated history shrinks the margin; during development this error lowered 90\% coverage on validation from 0.901 to 0.863. Hourly prices are not exchangeable, so the coverage guarantee of split conformal prediction does not hold exactly, and coverage is checked empirically. An adaptive variant \citep{gibbs2021} is implemented but switched off in the frozen configuration.
 
 \subsection{Evaluation}
-The primary metric is the continuous ranked probability score (CRPS), approximated by the mean pinball loss over the 21 quantiles. Secondary metrics are MAE of the median, RMSE, MAE relative to naive $D-7$ (rMAE), the empirical coverage and width of the central 80\% and 90\% intervals, and accuracy on the top 5\% of hours. Models are compared with the multivariate Diebold--Mariano test on daily losses \citep{diebold1995} with Holm correction, and with the 90\% model confidence set \citep{hansen2011}.
+
+The primary metric is the continuous ranked probability score (CRPS), approximated, as pre-registered, by the average pinball loss over the 21 levels:
+\begin{equation}
+\crps(\hat q, y) \approx \frac{1}{|\mathcal{T}|}\sum_{\tau \in \mathcal{T}} \rho_\tau(y - \hat q_\tau), \qquad \rho_\tau(u) = u\,\bigl(\tau - \mathbb{1}\{u < 0\}\bigr).
+\end{equation}
+The average approximates $\int_0^1 \rho_\tau\,d\tau$, which is half the CRPS in its integral form; all CRPS values in this report use the average without the factor of two. Secondary metrics are the mean absolute error (MAE) and root mean squared error (RMSE) of the median, the MAE relative to naive $D-7$ (rMAE), the empirical coverage and mean width of the central 80\% and 90\% intervals, and accuracy on price spikes, defined as hours above the 95th percentile of the validation window.
+
+Models are compared on daily losses (the mean CRPS over a day's 24 hours, or the daily mean absolute error) with the multivariate Diebold--Mariano test \citep{diebold1995}, Holm-corrected within each table \citep{holm1979}, and with the 90\% model confidence set \citep{hansen2011}, computed with a stationary bootstrap \citep{politis1994} with mean block length 7 days and \num{10000} replications. Confidence intervals in Section~\ref{sec:live-results} come from a moving-block bootstrap over days with 7-day blocks.
 
 \section{Results}
-\subsection{RQ1: volatility, not level}
-\begin{table}[h]
+\label{sec:results}
+
+\subsection{RQ1: the redesign changed volatility, not level}
+\label{sec:rq1-results}
+
+\begin{table}[htbp]
 \centering\small
-\caption{Placebo-calibrated RQ1 statistics (48 placebo dates in the old market).}
+\caption{RQ1, placebo-calibrated: each statistic at go-live against its distribution over 48 placebo dates in the old market.}
 \label{tab:rq1}
-\begin{tabular}{lrrrl}
+\begin{tabular}{@{}lrrrl@{}}
 \toprule
-Statistic & Go-live & Placebo 95th pct. & Calibrated $p$ & Unusual?\\
+Statistic & Go-live & Placebo 95th pct. & $p_{\text{cal}}$ & Unusual? \\
 \midrule
-Chow $F$, daily mean (level) & 75.9 & 322.2 & 0.469 & no\\
-Chow $F$, daily log s.d. (volatility) & 226.9 & 162.7 & \textbf{0.020} & yes\\
-KS distance, hourly prices & 0.205 & 0.521 & 0.673 & no\\
-$|\log$ tail-index ratio$|$ & 0.254 & 0.493 & 0.469 & no\\
+Chow $F$, daily mean (level) & 75.9 & 322.2 & 0.469 & no \\
+Chow $F$, daily log s.d. (volatility) & 226.9 & 162.7 & \textbf{0.020} & yes \\
+KS distance, hourly prices & 0.205 & 0.521 & 0.673 & no \\
+$|\log$ Hill-index ratio$|$ & 0.254 & 0.493 & 0.469 & no \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:rq1} shows the verdict. The go-live volatility statistic exceeds all 48 placebos, so $p=0.020$ is the smallest value attainable. The level statistic is ordinary: average prices rose from \$40.5 to \$68.1/MWh, but the old market produced comparable year-on-year jumps (for example \$14.9 to \$32.8/MWh in 2021). The median within-day standard deviation of hourly prices roughly tripled, from \$11.8 to \$34.9/MWh (Figure~\ref{fig:daily}). The pre-registered joint hypothesis (a break in level \emph{and} volatility) is not supported; the registered rule also fails, because the nearest detected change point is 45 days after go-live. Hours above the period's 99th percentile cluster in winter 2026, not at go-live.
-
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.92\linewidth]{figures/rq1_daily.pdf}
-\caption{Daily average price and within-day spread, 12 months either side of go-live (vertical line). Dots are days; lines are 30-day medians.}
-\label{fig:daily}
+\includegraphics[width=\linewidth]{figures/rq1_daily.pdf}
+\caption{Daily average price (top) and within-day standard deviation of hourly prices (bottom), 12 months either side of go-live (vertical line). HOEP before go-live, hourly-averaged real-time OZP after. Dots are days; lines are 30-day medians.}
+\label{fig:rq1-daily}
 \end{figure}
 
-\subsection{Forecasting on validation}
-\begin{table}[h]
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/rq1_placebo.pdf}
+\caption{Placebo distributions of the four RQ1 statistics (blue dots, 48 monthly dates in the old market) against the go-live value (orange line). Dotted lines mark the placebo 95th percentiles. Only the volatility statistic exceeds every placebo.}
+\label{fig:rq1-placebo}
+\end{figure}
+
+Table~\ref{tab:rq1} and Figure~\ref{fig:rq1-placebo} give the verdict. The volatility statistic exceeds all 48 placebos, so $p_{\text{cal}} = 0.020$, the smallest value attainable. The level statistic is ordinary: average prices rose from \$40.5 to \$68.1/MWh across go-live, but the old market produced comparable year-on-year rises, for example from \$14.9 to \$32.8/MWh across May 2021. By contrast, the median within-day standard deviation roughly tripled, from \$11.8 to \$34.9/MWh (Figure~\ref{fig:rq1-daily}), which no placebo year matched. Hours above the period's 99th percentile (\$341/MWh) cluster in January and February 2026, not at go-live.
+
+Because the level statistic is not unusual, the pre-registered joint hypothesis is \textbf{not supported}. The registered rule also fails: the Chow, KS and tail tests all reject at their nominal levels, but the nearest detected change point is 15 June 2025, 45 days after go-live (Appendix~\ref{app:rq1}). Given the 20\% placebo false-positive rate, those nominal rejections carry little weight on their own. The supported finding is narrower: since the redesign, prices have been far more volatile within the day than after any comparable date in the old market.
+
+\subsection{Forecasting on the validation window}
+\label{sec:val-results}
+
+\begin{table}[htbp]
 \centering\small
-\caption{Validation window 2025-07-01 to 2025-10-31 (123 days, 2{,}952 hours). CRPS, MAE, RMSE and widths in \$/MWh.}
+\caption{Validation window, 1 July to 31 October 2025 (123 days, \num{2952} hours). CRPS, MAE, RMSE, widths and spike MAE in \$/MWh. Spike P/R: precision and recall of the median in flagging hours above the validation 95th percentile.}
 \label{tab:val}
-\begin{tabular}{lrrrrrrr}
+\setlength{\tabcolsep}{3.4pt}\footnotesize
+\begin{tabular}{@{}lrrrrrrrrc@{}}
 \toprule
-Model & CRPS & MAE & RMSE & rMAE & 80\% cov. & 90\% cov. & 90\% width\\
+Model & CRPS & MAE & RMSE & rMAE & 80\% cov. & 90\% cov. & 90\% width & Spike MAE & Spike P/R \\
 \midrule
-LightGBM + CQR & \textbf{3.82} & \textbf{10.64} & \textbf{18.78} & \textbf{0.457} & 0.801 & 0.898 & 46.6\\
-SARIMAX & 4.53 & 12.12 & 19.68 & 0.520 & 0.797 & 0.896 & 62.2\\
-LEAR & 4.70 & 12.50 & 20.76 & 0.536 & 0.786 & 0.901 & 66.2\\
-Naive $D-1$ & 5.15 & 13.17 & 23.15 & 0.565 & 0.790 & 0.889 & 70.6\\
-Naive $D-7$ & 9.17 & 23.35 & 39.59 & 1.002 & 0.776 & 0.904 & 136.7\\
+LightGBM + CQR & \textbf{3.82} & \textbf{10.64} & \textbf{18.78} & \textbf{0.457} & 0.801 & 0.898 & \textbf{46.6} & 51.4 & 0.83/0.50 \\
+SARIMAX & 4.53 & 12.12 & 19.68 & 0.520 & 0.797 & 0.896 & 62.2 & 49.9 & 0.69/0.58 \\
+LEAR & 4.70 & 12.50 & 20.76 & 0.536 & 0.786 & 0.901 & 66.2 & 58.6 & 0.77/0.46 \\
+Naive $D-1$ & 5.15 & 13.17 & 23.15 & 0.565 & 0.790 & 0.889 & 70.6 & \textbf{42.3} & 0.57/0.60 \\
+Naive $D-7$ & 9.17 & 23.35 & 39.59 & 1.002 & 0.776 & 0.904 & 136.7 & 83.6 & 0.17/0.19 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-LightGBM with CQR has the lowest CRPS (Table~\ref{tab:val}): 15.7\% below SARIMAX, 18.8\% below LEAR and 25.8\% below naive $D-1$. Each pairwise Diebold--Mariano test on daily CRPS against these baselines rejects equal accuracy (Holm-adjusted $p \le 1.1\times10^{-4}$), and LightGBM is the only member of the 90\% model confidence set. All models are close to nominal coverage, but LightGBM's 90\% intervals are 25--34\% narrower than those of SARIMAX, LEAR and naive $D-1$, so its gain comes from sharpness at equal calibration. Among the baselines, SARIMAX, LEAR and naive $D-1$ are statistically indistinguishable after correction.
+\begin{table}[htbp]
+\centering\small
+\caption{Multivariate Diebold--Mariano tests on daily losses, validation window (123 days). Negative statistics favour model A. Holm correction across the ten pairs within each loss; the three pairs not shown (each benchmark against naive $D-7$) all have Holm $p < 10^{-7}$.}
+\label{tab:dm}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Daily CRPS} & \multicolumn{2}{c}{Daily MAE} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Model A & Model B & DM stat. & Holm $p$ & DM stat. & Holm $p$ \\
+\midrule
+LightGBM + CQR & SARIMAX & $-5.65$ & $8\times10^{-8}$ & $-4.45$ & $4.3\times10^{-5}$ \\
+LightGBM + CQR & LEAR & $-5.99$ & $1.5\times10^{-8}$ & $-4.87$ & $6.7\times10^{-6}$ \\
+LightGBM + CQR & Naive $D-1$ & $-4.19$ & $1.1\times10^{-4}$ & $-3.37$ & 0.003 \\
+LightGBM + CQR & Naive $D-7$ & $-8.73$ & $<10^{-15}$ & $-8.11$ & $4.4\times10^{-15}$ \\
+SARIMAX & LEAR & $-1.26$ & 0.33 & $-1.02$ & 0.62 \\
+SARIMAX & Naive $D-1$ & $-1.82$ & 0.20 & $-1.28$ & 0.61 \\
+LEAR & Naive $D-1$ & $-1.39$ & 0.33 & $-0.87$ & 0.62 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\subsection{Live out-of-sample track record}
-Since 2026-10-19 a forecast has been published every morning before 10:00 to an append-only public log and scored when day-ahead prices are released. Over the first 52 delivery days (to 2026-12-09) the live CRPS is 3.39, MAE \$9.99/MWh, and empirical coverage 89.5\% (90\% intervals) and 78.1\% (80\% intervals), in line with validation (Figure~\ref{fig:live}). The production system handled the daylight-saving change on 2026-11-01 without a missed forecast.
+LightGBM with CQR has the lowest CRPS (Table~\ref{tab:val}): 15.7\% below SARIMAX, 18.8\% below LEAR and 25.8\% below naive $D-1$. Every pairwise Diebold--Mariano test against the benchmarks rejects equal accuracy, in both CRPS and MAE, after Holm correction (Table~\ref{tab:dm}), while SARIMAX, LEAR and naive $D-1$ cannot be told apart. In the 90\% model confidence set for daily CRPS, LightGBM has an MCS $p$-value of 1.000 and every other model is eliminated ($p \le 0.002$).
 
-\begin{figure}[h]
+All five models are close to nominal coverage, which is expected, since each is calibrated on its own recent errors. The difference is sharpness: at the same coverage, LightGBM's 90\% intervals are 25\% narrower than those of SARIMAX, 30\% narrower than LEAR's and 34\% narrower than naive $D-1$'s. Price spikes remain hard. The LightGBM median flags spike hours with precision 0.83 but recall 0.50, and the naive $D-1$ benchmark has the lowest spike MAE, because yesterday's spike is often repeated today.
+
+LightGBM's hyperparameters were tuned on this window (25 trials), while LEAR and SARIMAX were not tuned, so Table~\ref{tab:val} somewhat flatters LightGBM. The live results below do not share that bias.
+
+\subsection{Live out-of-sample performance}
+\label{sec:live-results}
+
+From 19 October to 9 December 2026, a forecast was published every morning to an append-only public repository: 52 consecutive delivery days, or 1,248 hours. Each was issued at 09:00 Toronto time and published between 09:04 and 09:21, before the 10:00 bid deadline. The production model is the frozen LightGBM + CQR configuration; at start-up its calibration history was built from 56 days of back-cast forecasts, which are not reported. Prices in this period ranged from \$14.7 to \$148.5/MWh, with a mean of \$54.0. Analyses in this section beyond the pre-registered scorecard (CRPS, MAE and coverage) are exploratory.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Live out-of-sample results, 19 October to 9 December 2026 (52 days, \num{1248} hours). Bracketed: 95\% moving-block bootstrap interval over days.}
+\label{tab:live}
+\begin{tabular}{@{}lr@{\qquad}lr@{}}
+\toprule
+\multicolumn{2}{@{}l}{Accuracy (\$/MWh)} & \multicolumn{2}{l@{}}{Calibration (mean interval width)} \\
+\cmidrule(r){1-2}\cmidrule(l){3-4}
+CRPS & 3.39 & 50\% interval (\$16.3) & 0.470 \\
+MAE of median & 9.99 & 80\% interval (\$32.2) & 0.781 \\
+RMSE of median & 13.26 & 90\% interval (\$42.5) & 0.895 [0.852, 0.933] \\
+Validation CRPS, for reference & 3.82 & 98\% interval (\$62.9) & 0.971 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Accuracy.} Live CRPS (\$3.39) and MAE (\$9.99) are lower than on validation (Table~\ref{tab:live}), mainly because late-autumn prices were calmer than the validation summer. Against the realised previous-day price, the median's daily MAE is 27.7\% lower (\$9.84 against \$13.60 over 51 days; Diebold--Mariano $t = -4.39$, $p = 6\times10^{-5}$), and against the price a week earlier it is 38.4\% lower (\$10.19 against \$16.53 over 45 days; $t = -4.90$, $p = 1\times10^{-5}$), both with Newey--West variance. Daily CRPS ranged from \$1.49 (22 November) to \$8.31 (3 November). Figure~\ref{fig:live-track} shows the daily record.
+
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/live_scorecard.pdf}
-\caption{Live forecasts. Top: daily CRPS (dashed line: validation CRPS). Bottom: cumulative empirical coverage of the 80\% and 90\% intervals (dotted lines: nominal).}
-\label{fig:live}
+\includegraphics[width=0.9\linewidth]{figures/live_scorecard.pdf}
+\caption{Live track record. Top: daily CRPS; dashed line, validation CRPS. Bottom: cumulative empirical coverage of the 80\% and 90\% intervals; dotted lines, nominal levels.}
+\label{fig:live-track}
 \end{figure}
+
+\paragraph{Calibration.} The 90\% intervals covered 89.5\% of hourly prices, with a bootstrap interval of 85.2\% to 93.3\% that contains the nominal level, and the 80\% intervals covered 78.1\%. Quantile by quantile, however, the forecasts lean high (Figure~\ref{fig:live-rel} and Appendix~\ref{app:live}): 57.7\% of prices fell at or below the median (95\% interval 50.3\% to 65.7\%), the median error is $-\$2.19$/MWh, and the PIT histogram has excess mass in its lowest bins. Weekly mean errors change sign, ranging from $-\$7.5$ to $+\$3.0$/MWh, so this is a mild and marginally significant bias rather than a steady drift. It is the main calibration issue to watch on the test window, and a reason to evaluate the adaptive variant of CQR.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/live_reliability.pdf}
+\caption{Live calibration over 1,248 hours. (a) Share of prices at or below each published quantile against its nominal level; points above the diagonal mean the quantiles are too high. (b) Probability integral transform, binned between published quantiles and scaled to a density; a calibrated forecast gives a flat histogram at 1.}
+\label{fig:live-rel}
+\end{figure}
+
+\paragraph{Where the errors are.} Errors concentrate in the morning ramp (hours ending 7 to 12) and the evening peak (hours ending 17 to 21), when prices are highest and most variable; overnight hours have about half the average CRPS (Figure~\ref{fig:live-hour}). On the 63 hours above the live period's 95th percentile (\$94.15/MWh), the median's MAE is \$19.14, and 14.3\% of those prices exceeded the 0.95 quantile, against 5\% nominal. As on validation, the upper tail is too thin during spikes. Figure~\ref{fig:live-fan} shows the forecasts for the last 14 days.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/live_by_hour.pdf}
+\caption{Live mean CRPS by delivery hour (bars) and mean price (line).}
+\label{fig:live-hour}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/live_fan.pdf}
+\caption{Live forecasts for the 14 delivery days to 9 December 2026: median, 50\% and 90\% intervals, and actual prices.}
+\label{fig:live-fan}
+\end{figure}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Sharpness, not coverage, separates the models.} Every model reaches roughly nominal coverage because each is calibrated on its own recent errors. What differs is how narrow the intervals are at that coverage, and the CRPS rewards narrow intervals only when they are also right. Gradient-boosted quantile regression uses the shape of recent prices, the supply mix and the weather together, and its intervals are a quarter to a third narrower than those of the linear benchmarks. CQR then provides coverage without moving the median.
+
+\paragraph{The redesign result frames the forecasting problem.} RQ1 shows that the new market is mainly \emph{more volatile within the day}, rather than more expensive in a way that ordinary variation cannot explain. That is where probabilistic forecasts matter most: a battery or a flexible load earns money from the spread between hours, and the value of a forecast spread depends on knowing how uncertain it is. RQ4 will test this directly.
+
+\paragraph{Spikes are the open problem.} On both validation and live data, the upper quantiles are too low during spikes, and a naive benchmark matches or beats the model on spike MAE. Extreme-value tails for the upper quantiles, and features that anticipate scarcity such as the operator's adequacy forecasts, are natural next steps.
+
+\paragraph{What placebo calibration buys.} The registered rule would have reported a break with three of its four tests rejecting at $p < 10^{-15}$. Calibrating against the same statistics at dates where nothing changed shows that most of that evidence is ordinary drift. Placebo calibration is a cheap and transparent safeguard for any before-and-after study of a market change.
 
 \section{Limitations}
-\begin{itemize}\itemsep 0pt
-\item \textbf{Change of quantity.} RQ1 compares HOEP with the hourly-averaged real-time zonal price. Part of the volatility shift may come from the change in how the price is defined rather than from market behaviour; the placebos cannot separate the two.
-\item \textbf{Dependent placebos.} Placebo windows overlap, so the reference distribution is descriptive.
-\item \textbf{Short validation window and no test results yet.} The 123-day validation window covers summer and autumn only; the live period so far covers late autumn. Headline RQ2 results will come from the sealed test window (from 2025-11-01).
-\item \textbf{Temporal dependence.} Split conformal guarantees assume exchangeability, which hourly prices violate; coverage here is empirical. Recent theory bounds the loss of coverage under temporal dependence \citep{barber2023, barber2026}, and adaptive conformal inference \citep{gibbs2021} is a pre-registered option.
+\label{sec:limitations}
+
+\begin{itemize}
+\item \textbf{Change of quantity.} RQ1 compares the HOEP with an hourly average of the real-time OZP. Part of the volatility shift may come from how the price is defined, a load-weighted average of nodal prices instead of a uniform price, rather than from market behaviour. The placebos cannot separate the two, because none of them crosses that change.
+\item \textbf{Dependent placebos.} Placebo windows overlap, so the reference distribution is descriptive, and $p_{\text{cal}}$ cannot fall below $1/49$.
+\item \textbf{Tuning on validation.} LightGBM was tuned on the window reported in Table~\ref{tab:val}; the benchmarks were not. The live comparison with naive benchmarks avoids this bias, but the live period does not yet include LEAR or SARIMAX.
+\item \textbf{Short evaluation windows.} The validation window covers summer and autumn 2025, and the live period late autumn 2026. Neither includes a winter, when the highest prices occurred.
+\item \textbf{Temporal dependence.} Hourly prices are not exchangeable, so conformal coverage is checked empirically, not guaranteed. Bootstrap intervals use 7-day blocks to allow for dependence between days.
+\item \textbf{Interim status.} Headline RQ2 results will come from the sealed test window; RQ3 and RQ4 have not started.
 \end{itemize}
 
-\section{Next steps}
-(1) Unseal and run the test window for the five frozen models, with Giacomini--White tests and the model confidence set; (2) add neural models (N-HiTS, PatchTST, TFT) and zero-shot foundation models (RQ2, RQ3); (3) simulate a 100\,MW/400\,MWh battery dispatched on the forecasts to test whether better calibration earns more revenue (RQ4).
+\section{Conclusion and next steps}
 
-\paragraph{Reproducibility.} Code, the pre-registration (with commit hash and SHA-256), configuration files and results files are public at \url{https://github.com/Muhammad-Memon542/GridCast}. The live forecast log is at \url{https://github.com/Muhammad-Memon542/GridCast-forecasts}, and the live dashboard at \url{https://gridcast.muhammadmemon.ca}. Every number in this report is generated from a results file in the repository.
+Ontario's 2025 market redesign made day-ahead prices markedly more volatile within the day, without shifting their level beyond ordinary variation. In this market, a conformally calibrated gradient-boosted quantile model beats SARIMAX, LEAR and the previous-day benchmark by 16--26\% in CRPS on validation, keeps near-nominal coverage live, and has the narrowest intervals. Its weaknesses are a mild upward bias and upper tails that are too thin during spikes. Next, we will (i) unseal the test window for the five frozen models and add Giacomini--White tests \citep{giacomini2006} to the comparison; (ii) add neural forecasters and zero-shot time-series foundation models for RQ2 and RQ3; and (iii) simulate a 100\,MW / 400\,MWh battery dispatched on the forecasts, to test whether better calibration earns more revenue (RQ4).
 
-\bibliographystyle{plainnat}
+\section*{Reproducibility and data}
+
+Code, the pre-registration (with commit hash and SHA-256), the frozen configurations and the results files are at \url{https://github.com/Muhammad-Memon542/GridCast}. Every number in Sections~\ref{sec:data} to \ref{sec:val-results} comes from a results file in that repository. The live analyses in Section~\ref{sec:live-results} are produced by \texttt{scripts/figures/live\_diagnostics.py} from the public forecast log at \url{https://github.com/Muhammad-Memon542/GridCast-forecasts}. The live dashboard is at \url{https://gridcast.muhammadmemon.ca}.
+
+\paragraph{Data acknowledgements.} Market data: Copyright \copyright\ 2004--2022 Independent Electricity System Operator, all rights reserved. This information is subject to the Terms of Use set out in the IESO's website (\url{www.ieso.ca}). Price history before live collection is data provided by Grid Status (\url{https://www.gridstatus.io}) and is not redistributed. Weather forecasts are from Open-Meteo, used under its terms for non-commercial use.
+
 \begin{thebibliography}{99}
-\bibitem[Barber et~al.(2023)]{barber2023} Barber, R.~F., Cand\`es, E.~J., Ramdas, A. and Tibshirani, R.~J. (2023). Conformal prediction beyond exchangeability. \emph{Annals of Statistics}, 51(2), 816--845.
-\bibitem[Barber and Pananjady(2026)]{barber2026} Barber, R.~F. and Pananjady, A. (2026). Predictive inference for time series: why is split conformal effective despite temporal dependence? \emph{Proceedings of the 37th International Conference on Algorithmic Learning Theory}, PMLR 313.
-\bibitem[Chow(1960)]{chow1960} Chow, G.~C. (1960). Tests of equality between sets of coefficients in two linear regressions. \emph{Econometrica}, 28(3), 591--605.
-\bibitem[Diebold and Mariano(1995)]{diebold1995} Diebold, F.~X. and Mariano, R.~S. (1995). Comparing predictive accuracy. \emph{Journal of Business \& Economic Statistics}, 13(3), 253--263.
-\bibitem[Gibbs and Cand\`es(2021)]{gibbs2021} Gibbs, I. and Cand\`es, E. (2021). Adaptive conformal inference under distribution shift. \emph{Advances in Neural Information Processing Systems}, 34.
-\bibitem[Gneiting and Raftery(2007)]{gneiting2007} Gneiting, T. and Raftery, A.~E. (2007). Strictly proper scoring rules, prediction, and estimation. \emph{Journal of the American Statistical Association}, 102(477), 359--378.
-\bibitem[Hansen et~al.(2011)]{hansen2011} Hansen, P.~R., Lunde, A. and Nason, J.~M. (2011). The model confidence set. \emph{Econometrica}, 79(2), 453--497.
-\bibitem[Hill(1975)]{hill1975} Hill, B.~M. (1975). A simple general approach to inference about the tail of a distribution. \emph{Annals of Statistics}, 3(5), 1163--1174.
-\bibitem[Ke et~al.(2017)]{ke2017} Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q. and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. \emph{Advances in Neural Information Processing Systems}, 30.
-\bibitem[Killick et~al.(2012)]{killick2012} Killick, R., Fearnhead, P. and Eckley, I.~A. (2012). Optimal detection of changepoints with a linear computational cost. \emph{Journal of the American Statistical Association}, 107(500), 1590--1598.
-\bibitem[Lago et~al.(2021)]{lago2021} Lago, J., Marcjasz, G., De~Schutter, B. and Weron, R. (2021). Forecasting day-ahead electricity prices: A review of state-of-the-art algorithms, best practices and an open-access benchmark. \emph{Applied Energy}, 293, 116983.
-\bibitem[Romano et~al.(2019)]{romano2019} Romano, Y., Patterson, E. and Cand\`es, E. (2019). Conformalized quantile regression. \emph{Advances in Neural Information Processing Systems}, 32.
-\bibitem[Weron(2014)]{weron2014} Weron, R. (2014). Electricity price forecasting: A review of the state-of-the-art with a look into the future. \emph{International Journal of Forecasting}, 30(4), 1030--1081.
+\small
+
+\bibitem[Akiba et~al.(2019)]{akiba2019}
+Akiba, T., Sano, S., Yanase, T., Ohta, T. and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. In \emph{Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery \& Data Mining}, 2623--2631.
+
+\bibitem[Bai and Perron(1998)]{bai1998}
+Bai, J. and Perron, P. (1998). Estimating and testing linear models with multiple structural changes. \emph{Econometrica}, 66(1), 47--78.
+
+\bibitem[Barber et~al.(2023)]{barber2023}
+Barber, R.~F., Cand\`es, E.~J., Ramdas, A. and Tibshirani, R.~J. (2023). Conformal prediction beyond exchangeability. \emph{Annals of Statistics}, 51(2), 816--845.
+
+\bibitem[Barber and Pananjady(2026)]{barber2026}
+Barber, R.~F. and Pananjady, A. (2026). Predictive inference for time series: Why is split conformal effective despite temporal dependence? In \emph{Proceedings of the 37th International Conference on Algorithmic Learning Theory}, PMLR 313, 1--24.
+
+\bibitem[Chow(1960)]{chow1960}
+Chow, G.~C. (1960). Tests of equality between sets of coefficients in two linear regressions. \emph{Econometrica}, 28(3), 591--605.
+
+\bibitem[Diebold and Mariano(1995)]{diebold1995}
+Diebold, F.~X. and Mariano, R.~S. (1995). Comparing predictive accuracy. \emph{Journal of Business \& Economic Statistics}, 13(3), 253--263.
+
+\bibitem[Ehsani et~al.(2024)]{ehsani2024}
+Ehsani, B., Pineau, P.-O. and Charlin, L. (2024). Price forecasting in the Ontario electricity market via TriConvGRU hybrid model: Univariate vs.\ multivariate frameworks. \emph{Applied Energy}, 359.
+
+\bibitem[Giacomini and White(2006)]{giacomini2006}
+Giacomini, R. and White, H. (2006). Tests of conditional predictive ability. \emph{Econometrica}, 74(6), 1545--1578.
+
+\bibitem[Gibbs and Cand\`es(2021)]{gibbs2021}
+Gibbs, I. and Cand\`es, E. (2021). Adaptive conformal inference under distribution shift. In \emph{Advances in Neural Information Processing Systems}, 34.
+
+\bibitem[Gneiting et~al.(2007)]{gneiting2007b}
+Gneiting, T., Balabdaoui, F. and Raftery, A.~E. (2007). Probabilistic forecasts, calibration and sharpness. \emph{Journal of the Royal Statistical Society: Series B}, 69(2), 243--268.
+
+\bibitem[Gneiting and Raftery(2007)]{gneiting2007}
+Gneiting, T. and Raftery, A.~E. (2007). Strictly proper scoring rules, prediction, and estimation. \emph{Journal of the American Statistical Association}, 102(477), 359--378.
+
+\bibitem[Hansen et~al.(2011)]{hansen2011}
+Hansen, P.~R., Lunde, A. and Nason, J.~M. (2011). The model confidence set. \emph{Econometrica}, 79(2), 453--497.
+
+\bibitem[Hill(1975)]{hill1975}
+Hill, B.~M. (1975). A simple general approach to inference about the tail of a distribution. \emph{Annals of Statistics}, 3(5), 1163--1174.
+
+\bibitem[Holm(1979)]{holm1979}
+Holm, S. (1979). A simple sequentially rejective multiple test procedure. \emph{Scandinavian Journal of Statistics}, 6(2), 65--70.
+
+\bibitem[Hong et~al.(2016)]{hong2016}
+Hong, T., Pinson, P., Fan, S., Zareipour, H., Troccoli, A. and Hyndman, R.~J. (2016). Probabilistic energy forecasting: Global Energy Forecasting Competition 2014 and beyond. \emph{International Journal of Forecasting}, 32(3), 896--913.
+
+\bibitem[Kath and Ziel(2021)]{kath2021}
+Kath, C. and Ziel, F. (2021). Conformal prediction interval estimation and applications to day-ahead and intraday power markets. \emph{International Journal of Forecasting}, 37(2), 777--799.
+
+\bibitem[Ke et~al.(2017)]{ke2017}
+Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q. and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. In \emph{Advances in Neural Information Processing Systems}, 30.
+
+\bibitem[Killick et~al.(2012)]{killick2012}
+Killick, R., Fearnhead, P. and Eckley, I.~A. (2012). Optimal detection of changepoints with a linear computational cost. \emph{Journal of the American Statistical Association}, 107(500), 1590--1598.
+
+\bibitem[Koenker and Bassett(1978)]{koenker1978}
+Koenker, R. and Bassett, G. (1978). Regression quantiles. \emph{Econometrica}, 46(1), 33--50.
+
+\bibitem[Lago et~al.(2021)]{lago2021}
+Lago, J., Marcjasz, G., De~Schutter, B. and Weron, R. (2021). Forecasting day-ahead electricity prices: A review of state-of-the-art algorithms, best practices and an open-access benchmark. \emph{Applied Energy}, 293, 116983.
+
+\bibitem[Nosek et~al.(2018)]{nosek2018}
+Nosek, B.~A., Ebersole, C.~R., DeHaven, A.~C. and Mellor, D.~T. (2018). The preregistration revolution. \emph{Proceedings of the National Academy of Sciences}, 115(11), 2600--2606.
+
+\bibitem[Nowotarski and Weron(2018)]{nowotarski2018}
+Nowotarski, J. and Weron, R. (2018). Recent advances in electricity price forecasting: A review of probabilistic forecasting. \emph{Renewable and Sustainable Energy Reviews}, 81, 1548--1568.
+
+\bibitem[Politis and Romano(1994)]{politis1994}
+Politis, D.~N. and Romano, J.~P. (1994). The stationary bootstrap. \emph{Journal of the American Statistical Association}, 89(428), 1303--1313.
+
+\bibitem[Romano et~al.(2019)]{romano2019}
+Romano, Y., Patterson, E. and Cand\`es, E. (2019). Conformalized quantile regression. In \emph{Advances in Neural Information Processing Systems}, 32.
+
+\bibitem[Uniejewski et~al.(2016)]{uniejewski2016}
+Uniejewski, B., Nowotarski, J. and Weron, R. (2016). Automated variable selection and shrinkage for day-ahead electricity price forecasting. \emph{Energies}, 9(8), 621.
+
+\bibitem[Vovk et~al.(2005)]{vovk2005}
+Vovk, V., Gammerman, A. and Shafer, G. (2005). \emph{Algorithmic Learning in a Random World}. Springer.
+
+\bibitem[Weron(2014)]{weron2014}
+Weron, R. (2014). Electricity price forecasting: A review of the state-of-the-art with a look into the future. \emph{International Journal of Forecasting}, 30(4), 1030--1081.
+
+\bibitem[Xu and Xie(2021)]{xu2021}
+Xu, C. and Xie, Y. (2021). Conformal prediction interval for dynamic time-series. In \emph{Proceedings of the 38th International Conference on Machine Learning}, PMLR 139, 11559--11569.
+
+\bibitem[Zaffran et~al.(2022)]{zaffran2022}
+Zaffran, M., F\'eron, O., Goude, Y., Josse, J. and Dieuleveut, A. (2022). Adaptive conformal predictions for time series. In \emph{Proceedings of the 39th International Conference on Machine Learning}, PMLR 162, 25834--25866.
+
+\bibitem[Zareipour et~al.(2006)]{zareipour2006}
+Zareipour, H., Ca\~nizares, C.~A., Bhattacharya, K. and Thomson, J. (2006). Application of public-domain market information to forecast Ontario's wholesale electricity prices. \emph{IEEE Transactions on Power Systems}, 21(4), 1707--1717.
+
 \end{thebibliography}
+
+\appendix
+
+\section{Frozen model configurations}
+\label{app:config}
+
+Configurations were frozen and committed on 17 October 2026, before any test-window run. Each frozen file records the code commit and a data-snapshot identifier (\texttt{44fb96f0e9844be4}).
+
+\begin{table}[H]
+\centering\small
+\caption{LightGBM hyperparameters (Optuna, best of 25 trials on validation; tuning CRPS 3.86).}
+\label{tab:lgbm}
+\begin{tabular}{@{}lr@{\qquad}lr@{}}
+\toprule
+Parameter & Value & Parameter & Value \\
+\midrule
+Trees & 600 & Column subsample & 0.80 \\
+Learning rate & 0.113 & Row subsample & 0.56 \\
+Leaves per tree & 5 & L2 regularisation & 0.30 \\
+Minimum samples per leaf & 48 & Refit cadence & 7 days \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{LEAR:} calibration windows of 56, 84, 182 and 364 days; price lags at 1, 2, 3 and 7 days; exogenous temperature, 100\,m wind speed, shortwave radiation, demand at $D-2$ and real-time price at $D-2$; LASSO penalty by AIC. \textbf{SARIMAX:} order $(1,0,1)$, seasonal order $(1,0,1)_7$, exogenous temperature and demand at $D-2$, at most 50 optimiser iterations. \textbf{Conformal calibration:} 56-day window, at least 14 days of history, no adaptive step. \textbf{Live system:} the full daily job (data refresh, refit when due, forecast and calibration) takes about 7 minutes on a cloud virtual machine with 1\,GB of memory.
+
+\section{RQ1: registered rule and placebo check}
+\label{app:rq1}
+
+\begin{table}[H]
+\centering\small
+\caption{The registered RQ1 rule at go-live, reported unchanged.}
+\label{tab:rq1-rule}
+\begin{tabularx}{\linewidth}{@{}lcY@{}}
+\toprule
+Criterion & Met? & Detail \\
+\midrule
+Chow test, daily mean & yes & $F = 75.9$, $p < 10^{-15}$; HAC shift test $p = 1.2\times10^{-4}$ \\
+Chow test, daily log s.d. & yes & $F = 226.9$, $p < 10^{-15}$; HAC shift test $p = 6.9\times10^{-26}$ \\
+Detected break within $\pm$30 days & \textbf{no} & PELT breaks at 2025-01-16, 2025-02-25, 2025-06-15, 2025-11-17, 2025-12-17, 2026-01-16 and 2026-02-15; the nearest is 45 days after go-live \\
+KS test rejects & yes & $D = 0.205$, $p < 10^{-15}$ \\
+Hill tail-index CIs disjoint & yes & $\hat\alpha = 2.02$ [1.85, 2.19] before, 2.60 [2.41, 2.85] after \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{The registered rule applied at five old-market placebo dates (1 May of each year).}
+\label{tab:placebo5}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Placebo date & Chow mean & Chow log s.d. & Break $\pm$30 d & KS & Tails disjoint & Rule fires \\
+\midrule
+2020-05-01 & yes & no & no & yes & no & no \\
+2021-05-01 & yes & yes & no & yes & no & no \\
+2022-05-01 & yes & yes & yes & yes & yes & \textbf{yes} \\
+2023-05-01 & yes & yes & no & yes & yes & no \\
+2024-05-01 & yes & yes & no & yes & no & no \\
+\midrule
+Share firing & 100\% & 80\% & 20\% & 100\% & 40\% & \textbf{20\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Live quantile reliability}
+\label{app:live}
+
+\begin{table}[H]
+\centering\small
+\caption{Share of live prices at or below each published quantile (1,248 hours), and mean pinball loss by level (\$/MWh).}
+\label{tab:reliability}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrrrrrrrr@{}}
+\toprule
+$\tau$ & 0.01 & 0.05 & 0.10 & 0.20 & 0.30 & 0.40 & 0.50 & 0.60 & 0.70 & 0.80 & 0.90 \\
+Observed & 0.014 & 0.065 & 0.147 & 0.278 & 0.385 & 0.486 & 0.577 & 0.671 & 0.750 & 0.849 & 0.928 \\
+Pinball & 0.30 & 1.10 & 1.93 & 3.20 & 4.13 & 4.72 & 4.99 & 4.91 & 4.59 & 3.76 & 2.53 \\
+\midrule
+$\tau$ & 0.15 & 0.25 & 0.35 & 0.45 & 0.55 & 0.65 & 0.75 & 0.85 & 0.95 & 0.99 & \\
+Observed & 0.220 & 0.333 & 0.434 & 0.533 & 0.625 & 0.708 & 0.802 & 0.886 & 0.960 & 0.985 & \\
+Pinball & 2.61 & 3.70 & 4.49 & 4.94 & 4.98 & 4.78 & 4.25 & 3.27 & 1.62 & 0.50 & \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \end{document}
