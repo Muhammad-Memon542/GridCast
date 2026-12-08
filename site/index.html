@@ -3,234 +3,273 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GridCast · Ontario power price forecasts</title>
-<meta name="description" content="A machine-learning system that forecasts Ontario's day-ahead electricity prices every morning, with calibrated uncertainty, and scores itself in public. Built by Muhammad Memon.">
-<meta property="og:title" content="GridCast: machine-learning forecasts of Ontario electricity prices">
-<meta property="og:description" content="Daily probabilistic forecasts published before the market's bid deadline and scored in public. LightGBM quantile regression, conformal calibration, pre-registered research.">
+<title>GridCast · Probabilistic forecasts of Ontario electricity prices</title>
+<meta name="description" content="GridCast forecasts Ontario's 24 hourly day-ahead electricity prices as calibrated probability distributions, publishes every morning before the 10:00 bid deadline, and scores every forecast in public. Pre-registered research by Muhammad Memon.">
+<meta property="og:title" content="GridCast: probabilistic forecasts of Ontario electricity prices">
+<meta property="og:description" content="Calibrated day-ahead price forecasts, published before the bid deadline and scored in public. Technical report, live track record and code.">
 <meta property="og:url" content="https://gridcast.muhammadmemon.ca/">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://gridcast.muhammadmemon.ca/report/page-1.jpg">
+<meta name="theme-color" content="#070b12">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Big+Shoulders+Display:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="assets/site.css">
 <script type="module" src="assets/app.js"></script>
 </head>
-<body data-page="home">
+<body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="./">GridCast</a>
-    <nav class="nav" aria-label="Sections">
-      <a href="./" aria-current="page">Overview</a>
-      <a href="./#forecast">Live forecast</a>
-      <a href="./#track">Track record</a>
-      <a href="research.html">Research</a>
-      <a href="methods.html">How it's built</a>
+
+<header class="nav" id="top">
+  <div class="wrap nav-inner">
+    <a class="brand" href="./" aria-label="GridCast home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="none" stroke="currentColor" stroke-opacity=".35"/><path d="M5 21 L10 17 L14 19 L18 10 L22 14 L27 8" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="10" r="2.2" fill="#fbbf24"/></svg>
+      <span>GridCast</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#forecast">Forecast</a>
+      <a href="#track">Track record</a>
+      <a href="#findings">Findings</a>
+      <a href="#report">Report</a>
+      <a href="#method">Method</a>
     </nav>
-    <div class="top-links">
-      <a href="https://github.com/Muhammad-Memon542/GridCast">Code</a>
-      <a href="https://muhammadmemon.ca">muhammadmemon.ca</a>
-      <button class="theme-toggle" type="button">Theme: system</button>
+    <div class="nav-right">
+      <a class="nav-link" href="https://github.com/Muhammad-Memon542/GridCast">Code</a>
+      <a class="btn btn-sm btn-primary" href="report/GridCast_Technical_Report_v2.pdf">Report (PDF)</a>
     </div>
   </div>
 </header>
+
 <main id="main">
 
+<!-- ============================================================== hero -->
 <section class="hero">
+  <div class="hero-glow" aria-hidden="true"></div>
   <div class="wrap hero-grid">
-    <div class="hero-text">
-      <p class="eyebrow">Machine learning · Probabilistic forecasting · Energy markets</p>
-      <h1>GridCast</h1>
-      <p class="lede">A machine-learning system I built that forecasts Ontario's electricity prices every morning, publishes the forecast before the market's 10:00 a.m. bidding deadline, and grades itself in public against the real prices.</p>
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Live · Ontario day-ahead electricity market</p>
+      <h1>Tomorrow's power prices, with honest uncertainty.</h1>
+      <p class="lede">GridCast forecasts all 24 hourly prices of Ontario's day-ahead market as full probability distributions. A forecast is published every morning before the 10:00 bid deadline, and every one is scored in public.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="#forecast">See today's forecast</a>
-        <a class="btn" href="#shows">What it demonstrates</a>
-        <a class="btn btn-ghost" href="https://github.com/Muhammad-Memon542/GridCast">Code on GitHub</a>
+        <a class="btn btn-primary" href="#report">Read the technical report</a>
+        <a class="btn" href="#forecast">Tomorrow's forecast</a>
       </div>
-      <span class="preview-flag" id="preview-flag" hidden>Private preview: local data, not published</span>
+      <p class="preview-flag" id="preview-flag" hidden>Local preview: showing a copy of the forecast log.</p>
     </div>
-    <figure class="hero-visual">
-      <div class="chart hero-chart" id="hero-chart" data-title="The latest forecast: 24 hourly prices with uncertainty bands"></div>
-      <figcaption id="hero-caption">The latest forecast, live from the public log</figcaption>
+    <figure class="hero-figure">
+      <div class="scene scene-hero" id="scene-hero">
+        <div class="scene-hud">
+          <span class="hud-chip" id="hero-day">Loading the latest forecast…</span>
+          <span class="hud-hint" id="hero-hint">Drag to rotate</span>
+        </div>
+        <div class="hud-readout" id="hero-readout" aria-live="polite" hidden></div>
+      </div>
+      <figcaption>Tomorrow's forecast as a probability landscape. Each ridge is one delivery hour and its height is probability: tall, narrow ridges are confident hours; low, wide ones are uncertain. The gold line traces the median.</figcaption>
     </figure>
   </div>
-</section>
 
-<section class="wrap stats reveal" aria-label="Project at a glance">
-  <div class="stat"><div class="stat-value" id="st-days">–</div><div class="stat-label" id="st-days-label">daily forecasts in a row, none missed</div></div>
-  <div class="stat"><div class="stat-value" id="st-skill">–</div><div class="stat-label" id="st-skill-label">lower forecast error than reusing yesterday's prices</div></div>
-  <div class="stat"><div class="stat-value" id="st-cov">–</div><div class="stat-label">of live hours landed inside the 90% range (target: 90%)</div></div>
-  <div class="stat"><div class="stat-value" id="st-files">13,000+</div><div class="stat-label">market reports collected, versioned and validated</div></div>
-</section>
-
-<section class="wrap section reveal" id="shows" aria-labelledby="shows-title">
-  <p class="eyebrow">For recruiters</p>
-  <h2 id="shows-title" class="section-title">What this project demonstrates</h2>
-  <p class="section-sub">One person, end to end: from scraping a power-grid operator's reports to a statistically tested model running in production.</p>
-  <div class="skill-cards">
-    <article class="skill-card">
-      <h3><span class="glyph" aria-hidden="true">◆</span>Machine learning</h3>
-      <p>Gradient-boosted <strong>quantile regression</strong> (LightGBM) predicting 21 quantiles per hour, tuned with Optuna and calibrated with <strong>conformal prediction</strong>. LASSO regression, SARIMAX and neural forecasters as competitors.</p>
-    </article>
-    <article class="skill-card">
-      <h3><span class="glyph" aria-hidden="true">∑</span>Statistics</h3>
-      <p>Pre-registered hypotheses, <strong>Diebold–Mariano</strong> and Giacomini–White tests with Holm correction, model confidence sets, and structural-break tests calibrated against 48 placebo dates.</p>
-    </article>
-    <article class="skill-card">
-      <h3><span class="glyph" aria-hidden="true">▤</span>Data engineering</h3>
-      <p>A collector that has archived <strong>13,000+</strong> raw reports, parsed into 12 schema-validated tables (pandas, Pandera, Parquet, DuckDB), with point-in-time features and automated <strong>leakage tests</strong>.</p>
-    </article>
-    <article class="skill-card">
-      <h3><span class="glyph" aria-hidden="true">⚙</span>Production</h3>
-      <p>Runs unattended on an <strong>Azure</strong> Linux server: hourly collection, a 9:00 a.m. forecast, a 2:20 p.m. scorecard, every result committed to a public Git log. CI on every change.</p>
-    </article>
-    <article class="skill-card">
-      <h3><span class="glyph" aria-hidden="true">✓</span>Research integrity</h3>
-      <p>The test year stayed <strong>sealed in code</strong> until every model was frozen. Results are reported whatever they show, including the hypothesis that turned out <em>not</em> supported.</p>
-    </article>
-    <article class="skill-card">
-      <h3><span class="glyph" aria-hidden="true">◐</span>Communication</h3>
-      <p>This site: hand-built, accessible SVG charts with keyboard support and table views, plain-language summaries, and written reports for every result.</p>
-    </article>
-  </div>
-  <div class="author">
-    <div class="author-badge" aria-hidden="true">MM</div>
-    <div class="author-text">
-      <p><strong>Built by Muhammad Memon</strong>, Statistical Science (Specialist) at the University of Toronto.</p>
-      <p class="author-links">
-        <a href="https://muhammadmemon.ca">Portfolio</a>
-        <a href="https://muhammadmemon.ca/#resume">Resume</a>
-        <a href="https://www.linkedin.com/in/muhammad-memon22">LinkedIn</a>
-        <a href="https://github.com/Muhammad-Memon542">GitHub</a>
-      </p>
-    </div>
+  <div class="wrap kpis" aria-label="GridCast at a glance">
+    <div class="kpi"><div class="kpi-value mono" id="k-days">–</div><div class="kpi-label" id="k-days-label">consecutive daily forecasts, none missed</div></div>
+    <div class="kpi"><div class="kpi-value mono" id="k-cov">–</div><div class="kpi-label">of live prices inside the 90% interval (target 90%)</div></div>
+    <div class="kpi"><div class="kpi-value mono">−28%</div><div class="kpi-label">error of the median vs. the previous day's price (live, report v2)</div></div>
+    <div class="kpi"><div class="kpi-value mono" id="k-skill">–</div><div class="kpi-label">lower CRPS than SARIMAX, LEAR and the previous-day price (validation)</div></div>
   </div>
 </section>
 
-<section class="wrap section" id="forecast" aria-labelledby="fc-title">
-  <div class="card reveal">
-    <div class="card-head">
-      <div>
-        <p class="eyebrow">Live forecast</p>
-        <h2 id="fc-title">Forecast for <span id="fc-day">–</span></h2>
-        <p class="sub">Day-ahead Ontario Zonal Price, $/MWh. Issued <span id="fc-issued">–</span> Toronto time · <a id="fc-record" href="#">verifiable record</a></p>
+<!-- ========================================================== forecast -->
+<section class="section" id="forecast" aria-labelledby="fc-title">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="eyebrow">01 · Live forecast</p>
+      <h2 id="fc-title">Forecast for <span id="fc-day">–</span></h2>
+      <p class="section-sub">Day-ahead Ontario Zonal Price, $/MWh, by hour ending (EST). Issued <span id="fc-issued">–</span>, published <span id="fc-published">–</span> Toronto time. <a id="fc-record" href="https://github.com/Muhammad-Memon542/GridCast-forecasts">Verifiable record ↗</a></p>
+    </header>
+
+    <div class="panel">
+      <div class="tiles" id="fc-tiles">
+        <div class="tile"><div class="tile-label">Daily average (median)</div><div class="tile-value mono" id="fc-avg">–</div></div>
+        <div class="tile"><div class="tile-label">Highest hour</div><div class="tile-value mono" id="fc-peak">–</div><div class="tile-note" id="fc-peak-note"></div></div>
+        <div class="tile"><div class="tile-label">Lowest hour</div><div class="tile-value mono" id="fc-low">–</div><div class="tile-note" id="fc-low-note"></div></div>
+        <div class="tile"><div class="tile-label" id="fc-status-label">Next forecast</div><div class="tile-value mono" id="fc-status">–</div><div class="tile-note" id="fc-status-note"></div></div>
       </div>
-      <p class="countdown" id="countdown" aria-live="polite"></p>
+      <div class="chart" id="fc-chart" role="img" aria-label="Hourly price forecast with 50%, 90% and 98% intervals"></div>
+      <ul class="legend">
+        <li><i class="k-line k-median"></i>Median</li>
+        <li><i class="k-band k-50"></i>50% interval</li>
+        <li><i class="k-band k-90"></i>90% interval</li>
+        <li><i class="k-band k-98"></i>98% interval</li>
+        <li id="fc-actual-key" hidden><i class="k-dot"></i>Actual price</li>
+      </ul>
+      <details class="data-view"><summary>View the numbers</summary><div class="table-scroll" id="fc-table"></div></details>
     </div>
-    <div id="forecast-body">
+  </div>
+</section>
+
+<!-- ======================================================= track record -->
+<section class="section" id="track" aria-labelledby="tr-title">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="eyebrow">02 · Track record</p>
+      <h2 id="tr-title">Every forecast, scored against reality.</h2>
+      <p class="section-sub">Each day is scored once IESO publishes the day-ahead prices, the afternoon before delivery. Nothing is removed from the record.</p>
+    </header>
+
+    <div class="panel">
+      <div class="seg" role="tablist" aria-label="Scoring window">
+        <button role="tab" aria-selected="true" data-win="since_start">Since launch</button>
+        <button role="tab" aria-selected="false" data-win="last_30_days">Last 30 days</button>
+        <button role="tab" aria-selected="false" data-win="last_7_days">Last 7 days</button>
+      </div>
       <div class="tiles">
-        <div class="tile"><div class="label">Average of hourly medians</div><div class="value hero-figure" id="fc-avg">–</div><div class="note">per MWh</div></div>
-        <div class="tile"><div class="label">Most expensive hour (median)</div><div class="value" id="fc-peak">–</div><div class="note" id="fc-peak-note"></div></div>
-        <div class="tile"><div class="label">Cheapest hour (median)</div><div class="value" id="fc-low">–</div><div class="note" id="fc-low-note"></div></div>
+        <div class="tile"><div class="tile-label">CRPS <abbr title="Continuous ranked probability score, averaged over 21 quantiles; lower is better">ⓘ</abbr></div><div class="tile-value mono" id="tr-crps">–</div><div class="tile-note">$/MWh · validation 3.82</div></div>
+        <div class="tile"><div class="tile-label">Error of the median (MAE)</div><div class="tile-value mono" id="tr-mae">–</div><div class="tile-note">$/MWh</div></div>
+        <div class="tile"><div class="tile-label">Inside 80% interval</div><div class="tile-value mono" id="tr-c80">–</div><div class="tile-note">target 80%</div></div>
+        <div class="tile"><div class="tile-label">Inside 90% interval</div><div class="tile-value mono" id="tr-c90">–</div><div class="tile-note">target 90%</div></div>
       </div>
-      <div class="chart" id="fc-chart" data-title="Hourly price forecast with 50%, 90% and 98% ranges"></div>
-      <ul class="legend" aria-label="Legend">
-        <li><span class="key-line key-median"></span>Median forecast</li>
-        <li><span class="key-rect key-b50"></span>50% range</li>
-        <li><span class="key-rect key-b90"></span>90% range</li>
-        <li><span class="key-rect key-b98"></span>98% range</li>
-        <li id="fc-actual-key" hidden><span class="key-line key-actual"></span>Actual price</li>
-      </ul>
-      <p class="result" id="fc-result" hidden></p>
-      <details class="table-view"><summary>View as table</summary><div class="table-scroll" id="fc-table"></div></details>
+
+      <div class="split">
+        <figure class="split-main">
+          <div class="scene scene-ridges" id="scene-ridges">
+            <div class="scene-hud"><span class="hud-chip">Last 14 scored days</span><span class="hud-hint">Hover a day · drag to rotate</span></div>
+            <div class="hud-readout" id="ridge-readout" aria-live="polite" hidden></div>
+          </div>
+          <figcaption>
+            <ul class="legend legend-tight">
+              <li><i class="k-band k-90"></i>90% interval</li>
+              <li><i class="k-line k-cyan"></i>Median</li>
+              <li><i class="k-dot"></i>Actual, inside</li>
+              <li><i class="k-dot k-dot-red"></i>Actual, outside</li>
+            </ul>
+          </figcaption>
+        </figure>
+        <figure class="split-side">
+          <h3 class="mini-title">Daily CRPS since launch</h3>
+          <div class="chart chart-short" id="tr-daily" role="img" aria-label="Daily CRPS since launch"></div>
+          <p class="mini-note">Bars: daily score, lower is better; red when fewer than 18 of 24 hours fell inside the 90% interval. Dashed line: validation CRPS (3.82).</p>
+        </figure>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="wrap section" id="track" aria-labelledby="tr-title">
-  <div class="card reveal">
-    <p class="eyebrow">Track record</p>
-    <h2 id="tr-title">Every forecast, scored against reality</h2>
-    <p class="sub">Each day is scored once IESO publishes the actual day-ahead prices, the afternoon before delivery. Last 30 days unless fewer exist.</p>
-    <div class="tiles">
-      <div class="tile"><div class="label">Forecasts published</div><div class="value" id="tr-published">–</div></div>
-      <div class="tile"><div class="label">CRPS (lower is better)</div><div class="value" id="tr-crps">–</div></div>
-      <div class="tile"><div class="label">Average error of the median</div><div class="value" id="tr-mae">–</div></div>
-      <div class="tile"><div class="label">Hours inside the 90% range</div><div class="value" id="tr-cov">–</div><div class="note">target: 90%</div></div>
-    </div>
-    <div id="track-body"></div>
+<!-- =========================================================== findings -->
+<section class="section" id="findings" aria-labelledby="fi-title">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="eyebrow">03 · Findings</p>
+      <h2 id="fi-title">What the study has found so far.</h2>
+      <p class="section-sub">Pre-registered results, reported whether or not they support the hypothesis. Headline test-window results stay sealed until the frozen models are approved.</p>
+    </header>
 
-    <div class="explorer" id="explorer" hidden>
-      <div class="explorer-head">
-        <h3>Explore any day</h3>
-        <div class="segmented" role="group" aria-label="View">
-          <button type="button" data-view="day" aria-pressed="true">One day</button>
-          <button type="button" data-view="recent" aria-pressed="false">Last 30 days</button>
+    <div class="findings">
+      <article class="finding">
+        <p class="finding-tag">RQ1 · Did the 2025 redesign change prices?</p>
+        <h3>Volatility within the day roughly tripled. The price level did not move beyond normal.</h3>
+        <div class="chart chart-strip" id="fi-placebo" role="img" aria-label="Go-live statistics against 48 placebo dates"></div>
+        <p>Against 48 placebo dates in the old market, the jump in within-day volatility at go-live is larger than every one (<span class="mono" id="fi-p-vol">p = 0.020</span>). The rise in average price, from <span class="mono" id="fi-before">$40.5</span> to <span class="mono" id="fi-after">$68.1</span>/MWh, is ordinary year-to-year variation (<span class="mono" id="fi-p-lvl">p = 0.47</span>). The registered joint hypothesis is therefore not supported.</p>
+      </article>
+
+      <article class="finding">
+        <p class="finding-tag">RQ2 (validation) · Which model forecasts best?</p>
+        <h3>Gradient-boosted quantiles with conformal calibration beat every benchmark.</h3>
+        <div class="table-scroll"><table class="table" id="fi-val"></table></div>
+        <p>123 days, July to October 2025. All models reach roughly nominal coverage; the winner's intervals are 25–34% narrower. Every difference from LightGBM is significant after Holm correction (Diebold–Mariano). LightGBM was tuned on this window and the others were not, so the live record is the cleaner test.</p>
+      </article>
+
+      <article class="finding">
+        <p class="finding-tag">Live · Is the uncertainty honest?</p>
+        <h3>Calibrated overall, with a slight upward lean in the middle.</h3>
+        <div class="bigstats">
+          <div><div class="bigstat mono">89.5%</div><div class="bigstat-label">of 1,248 live hours inside the 90% interval (95% CI 85–93%)</div></div>
+          <div><div class="bigstat mono">57.7%</div><div class="bigstat-label">fell below the median, vs. 50% ideal: forecasts lean slightly high</div></div>
+          <div><div class="bigstat mono">14.3%</div><div class="bigstat-label">of the top 5% of prices broke the 95% quantile: spikes remain hard</div></div>
         </div>
-      </div>
-      <p class="sub">Each square is one delivery day, shaded by its score (CRPS): the stronger the colour, the bigger the miss. Click a day to compare its forecast with what happened.</p>
-      <div class="grid-wrap">
-        <div id="day-grid"></div>
-        <div class="grid-legend" aria-hidden="true"><span>Closer</span><span class="day s1"></span><span class="day s2"></span><span class="day s3"></span><span class="day s4"></span><span class="day s5"></span><span>Bigger miss</span></div>
-      </div>
-      <p class="result" id="explorer-summary"></p>
-      <div class="chart" id="explorer-chart" data-title="Forecast against actual prices for the selected day"></div>
-      <ul class="legend" aria-label="Legend">
-        <li><span class="key-line key-actual"></span>Actual price</li>
-        <li><span class="key-line key-median"></span>Median forecast</li>
-        <li><span class="key-rect key-b50"></span>50% range</li>
-        <li><span class="key-rect key-b90"></span>90% range</li>
-      </ul>
+        <p>Live period 19 October to 9 December 2026, as analysed in the technical report.</p>
+      </article>
     </div>
-
-    <div class="two-col" id="diagnostics" hidden>
-      <div>
-        <h3>Is the uncertainty honest?</h3>
-        <p class="sub">If the forecast says 25% of prices fall below a line, about 25% should. Points on the dashed diagonal mean the stated uncertainty matches reality.</p>
-        <div class="chart" id="cal-chart" data-title="Calibration: forecast quantile level against observed share"></div>
-      </div>
-      <div>
-        <h3>When is it hardest?</h3>
-        <p class="sub">Average error of the median forecast by hour of the day (Eastern Standard Time). <span id="hour-note"></span></p>
-        <div class="chart" id="hour-chart" data-title="Average forecast error by hour of the day"></div>
-      </div>
-    </div>
-    <details class="table-view" id="tr-days" hidden><summary>Results by day</summary><div class="table-scroll" id="tr-table"></div></details>
-    <p class="sub" id="tr-notice"></p>
   </div>
 </section>
 
-<section class="wrap section reveal" id="results" aria-labelledby="res-title">
-  <p class="eyebrow">Research</p>
-  <h2 id="res-title" class="section-title">What the research found</h2>
-  <p class="section-sub">Four research questions were registered before any model saw test data. Highlights so far:</p>
-  <div class="finding-cards" id="findings"></div>
-  <p><a class="btn" href="research.html">Read the full research</a></p>
+<!-- ============================================================= report -->
+<section class="section" id="report" aria-labelledby="re-title">
+  <div class="wrap report">
+    <div class="report-stack" aria-hidden="true">
+      <img src="report/page-11.jpg" alt="" class="sheet s3" loading="lazy" width="720" height="932">
+      <img src="report/page-8.jpg" alt="" class="sheet s2" loading="lazy" width="720" height="932">
+      <img src="report/page-1.jpg" alt="" class="sheet s1" loading="lazy" width="720" height="932">
+    </div>
+    <div class="report-copy">
+      <p class="eyebrow">04 · Technical report</p>
+      <h2 id="re-title">Probabilistic Forecasting of Ontario Day-Ahead Electricity Prices after Market Renewal: A Pre-registered Study</h2>
+      <p class="report-meta mono">Version 2 · 8 December 2026 · 16 pages · Muhammad Memon, University of Toronto</p>
+      <p>The full study: the market and its data, the pre-registered design, the models and conformal calibration, the structural-break analysis, validation and live results, and an honest list of limitations. Every number comes from a results file in the repository.</p>
+      <ol class="toc">
+        <li>Introduction</li><li>Related work</li><li>Market and data</li><li>Study design</li><li>Methods</li>
+        <li>Results</li><li>Discussion</li><li>Limitations</li><li>Conclusion and next steps</li>
+      </ol>
+      <div class="cta">
+        <a class="btn btn-primary" href="report/GridCast_Technical_Report_v2.pdf">Download PDF</a>
+        <a class="btn" href="https://github.com/Muhammad-Memon542/GridCast/blob/main/paper/report.tex">LaTeX source</a>
+        <button class="btn btn-ghost" type="button" id="cite-btn">Copy BibTeX</button>
+      </div>
+      <pre class="bibtex" id="bibtex" hidden></pre>
+    </div>
+  </div>
 </section>
 
-<section class="wrap section reveal" id="how" aria-labelledby="how-title">
-  <p class="eyebrow">How it works</p>
-  <h2 id="how-title" class="section-title">From raw reports to a published forecast</h2>
-  <ol class="pipeline">
-    <li><span class="step-n">1</span><h3>Collect</h3><p>Every hour, a Python collector (httpx, lxml) archives the grid operator's public reports, keeping every version.</p></li>
-    <li><span class="step-n">2</span><h3>Validate</h3><p>Raw files become 12 typed, schema-checked tables (pandas, Pandera, Parquet), queried with DuckDB SQL.</p></li>
-    <li><span class="step-n">3</span><h3>Engineer features</h3><p>Lagged prices, demand, generation, interties, holidays and weather for eight cities, using only data public by 9:00 a.m.</p></li>
-    <li><span class="step-n">4</span><h3>Predict</h3><p>LightGBM quantile regression gives 21 quantiles per hour; conformal prediction calibrates the ranges.</p></li>
-    <li><span class="step-n">5</span><h3>Publish &amp; score</h3><p>The forecast is committed to a public Git log before 10:00 a.m., then scored when actual prices arrive.</p></li>
-  </ol>
-  <p><a class="btn" href="methods.html">Full methods and tools</a></p>
-</section>
+<!-- ============================================================= method -->
+<section class="section" id="method" aria-labelledby="me-title">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="eyebrow">05 · Method</p>
+      <h2 id="me-title">From grid-operator reports to a scored forecast, every day.</h2>
+      <p class="section-sub">Runs unattended on a 1 GB cloud server. The full daily job takes about seven minutes.</p>
+    </header>
 
-<section class="wrap section reveal" id="stack" aria-labelledby="stack-title">
-  <p class="eyebrow">Tech stack</p>
-  <h2 id="stack-title" class="section-title">Tools used</h2>
-  <div class="stack">
-    <div><h3>Modelling</h3><ul class="chips"><li>LightGBM</li><li>scikit-learn</li><li>statsmodels</li><li>PyTorch</li><li>neuralforecast</li><li>Optuna</li></ul></div>
-    <div><h3>Statistics</h3><ul class="chips"><li>SciPy</li><li>arch</li><li>ruptures</li><li>Hypothesis</li></ul></div>
-    <div><h3>Data</h3><ul class="chips"><li>Python 3.12</li><li>pandas</li><li>NumPy</li><li>DuckDB</li><li>Apache Parquet</li><li>Pandera</li><li>lxml</li><li>httpx</li></ul></div>
-    <div><h3>Production</h3><ul class="chips"><li>Azure Linux VM</li><li>systemd</li><li>GitHub Actions</li><li>Git</li><li>Cloudflare Workers</li><li>uv</li><li>mypy</li><li>Ruff</li><li>pytest</li></ul></div>
-    <div><h3>Front end</h3><ul class="chips"><li>JavaScript</li><li>SVG</li><li>HTML/CSS</li><li>matplotlib</li></ul></div>
+    <ol class="pipeline">
+      <li><span class="step-time mono">Hourly</span><h3>Collect</h3><p>Every published version of each IESO report is archived: 13,000+ files, many of which IESO deletes after 30–90 days.</p></li>
+      <li><span class="step-time mono">Hourly</span><h3>Validate</h3><p>Schema checks, and an availability timestamp on every row recording when it became public.</p></li>
+      <li><span class="step-time mono">09:00</span><h3>Features</h3><p>Lagged prices, demand, supply by fuel, interties and weather forecasts for eight cities, as known at 09:00. Leakage is tested in CI.</p></li>
+      <li><span class="step-time mono">09:00</span><h3>Model</h3><p>LightGBM quantile regression: 21 quantiles for each of 24 hours, refit weekly.</p></li>
+      <li><span class="step-time mono">09:00</span><h3>Calibrate</h3><p>Rolling conformalized quantile regression on the last 56 days widens or narrows each interval.</p></li>
+      <li><span class="step-time mono">≈09:10</span><h3>Publish</h3><p>Committed to a public, append-only Git log before the 10:00 bid deadline.</p></li>
+      <li><span class="step-time mono">14:20</span><h3>Score</h3><p>Graded against the day-ahead prices IESO publishes at about 13:30.</p></li>
+    </ol>
+
+    <div class="prereg">
+      <div>
+        <p class="eyebrow">Pre-registration</p>
+        <h3>The analysis was fixed before any model saw data.</h3>
+        <p>Research questions, hypotheses, data splits, metrics and decision rules were committed and hashed first. The test window is sealed in code until the frozen configurations are approved.</p>
+      </div>
+      <dl class="hash mono">
+        <div><dt>Registered</dt><dd id="pr-date">2026-10-15</dd></div>
+        <div><dt>Tag</dt><dd id="pr-tag">prereg-v1.0</dd></div>
+        <div><dt>Commit</dt><dd id="pr-commit">47d6955</dd></div>
+        <div><dt>SHA-256</dt><dd id="pr-sha" class="wrap-any">36b7789496407ae40c170cbb7bdebb6c6d5ec0425707dac058fd0124d2c0adda</dd></div>
+      </dl>
+      <a class="btn" href="https://github.com/Muhammad-Memon542/GridCast/blob/main/PREREGISTRATION.md">Read the pre-registration</a>
+    </div>
+
+    <p class="stack mono">Python · LightGBM · Optuna · statsmodels · scikit-learn · pandas · Pandera · DuckDB · Parquet · Azure · GitHub Actions · Cloudflare · three.js</p>
   </div>
 </section>
 
 </main>
-<footer class="foot">
-  <div class="wrap">
-    <p><strong>A research project, not trading or financial advice.</strong> Forecasts are published as-is for transparency; no bids are placed.</p>
-    <p>Actual prices and other IESO data: Copyright © 2004-2022 Independent Electricity System Operator, all rights reserved. This information is subject to the Terms of Use set out in the IESO's website (<a href="https://www.ieso.ca">www.ieso.ca</a>).</p>
-    <p>Price history before mid-July 2026: data provided by <a href="https://www.gridstatus.io/">Grid Status</a>. Weather forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</p>
-    <p>Built by <a href="https://muhammadmemon.ca">Muhammad Memon</a> · <a href="https://github.com/Muhammad-Memon542/GridCast">source code</a>.</p>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="brand brand-foot"><span>GridCast</span></p>
+      <p>Built by <a href="https://muhammadmemon.ca">Muhammad Memon</a>, Statistical Science, University of Toronto.</p>
+      <p class="foot-links"><a href="https://muhammadmemon.ca/research/">Research</a><a href="https://github.com/Muhammad-Memon542/GridCast">GitHub</a><a href="https://www.linkedin.com/in/muhammad-memon22">LinkedIn</a><a href="mailto:muhammadmemon542@gmail.com">Email</a></p>
+    </div>
+    <div class="notices">
+      <p id="n-ieso">Market data: Copyright © 2004-2022 Independent Electricity System Operator, all rights reserved. This information is subject to the Terms of Use set out in the IESO's website (www.ieso.ca).</p>
+      <p id="n-gs">Price history before mid-July 2026: data provided by <a href="https://www.gridstatus.io/">Grid Status</a>.</p>
+      <p>Weather forecasts: <a href="https://open-meteo.com/">Open-Meteo</a>. Research project; not trading or investment advice.</p>
+    </div>
   </div>
 </footer>
 </body>

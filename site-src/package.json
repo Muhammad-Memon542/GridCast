@@ -1,0 +1,12 @@
+{
+  "name": "gridcast-site-3d",
+  "private": true,
+  "description": "Builds site/assets/scenes.js (the 3D scenes) from scenes.js with three.js.",
+  "scripts": {
+    "build": "esbuild scenes.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=../site/assets/scenes.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

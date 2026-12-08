@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # test_site_data reads the pre-registration commit with git show
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
