@@ -1,6 +1,6 @@
-# Status — 2026-11-26
+# Status — 2026-12-08
 
-Milestone: **G1 ready for owner approval** (all criteria met); M2/M3 machinery done under the test seal (ADR-011); live system public since 2026-10-18 | Overall: **Green** for quality, **Amber** for schedule (G4 mid-December no longer realistic; M4/M5 on hold at the owner's request)
+Milestone: **G1 approved 2026-11-26; specialist test year scored (RQ2, tiers 0-2)**; live system public since 2026-10-18 | Overall: **Green** for quality, **Amber** for schedule (G4 mid-December no longer realistic; M4/M5 on hold at the owner's request)
 
 **Live system (ADR-013)**
 - https://gridcast.muhammadmemon.ca, plus the append-only log in `Muhammad-Memon542/GridCast-forecasts`
@@ -9,7 +9,13 @@ Milestone: **G1 ready for owner approval** (all criteria met); M2/M3 machinery d
 - DST change 2026-11-01 handled in production (V-02 confirmed live)
 - Server (Azure VM): up 41 days, disk 10%, collector 41 gap-free days
 
-**Done since 2026-10-17**
+**Done since 2026-11-26**
+- G1 approved; RQ1 verdict after G1 (`docs/results/rq1.md`)
+- Test-window backtests of the five frozen models, 2025-11-01 → 2026-11-27 (392 days), run 2026-11-26 to 2026-11-30: `docs/results/rq2.md`. LightGBM + CQR CRPS 5.75 (LEAR 6.40, SARIMAX 6.78, naive d−1 7.44); only model in the 90% MCS; O3 supported for DA and RT OZP
+- Independent re-score (`scripts/figures/test_window_verify.py`) reproduces every point estimate; adds GW, per-hour DM, Newey–West robustness and bootstrap skill intervals
+- Technical report v3 with the test year; project site updated
+
+**Done 2026-10-17 to 2026-11-26**
 - Project site, forecast log and daily scorecard (ADR-013); afternoon scorecard timer at 14:20 Toronto
 - [M1-T5] Grid Status pre-dispatch vintages, 2025-05-01 → (370,368 rows, 74% of the November quota); identical to IESO files on all 48,840 overlapping vintages; available 6 min after publish (V-17)
 - Silver rebuilt with the server's data to 2026-11-26; `docs/results/dq_report.md` regenerated
@@ -18,14 +24,11 @@ Milestone: **G1 ready for owner approval** (all criteria met); M2/M3 machinery d
 **Running**
 - [M3-T7] Neural validation search, resumed 2026-11-26 on AC power: done N-HiTS ×3 (best CRPS 5.55), PatchTST (4.87); next TFT, then seeds 1–2 for the best of each. Grid and selection rule fixed on 2026-10-17
 
-**Next (after G1 approval)**
-- `gridcast rq1 --after-g1` (RQ1 verdict, placebo-calibrated, ADR-012)
-- Test-window backtests of the five frozen models + DM/GW/Holm/MCS; O3 reference from pre-dispatch vintages
+**Next**
 - Neural tier: freeze from the validation search, then its test run
-- Local weather store needs a refresh past 2026-10-19 for the test-window backtests (the server keeps its own)
+- Extend the test window as new days arrive (the split is open-ended; rerun `gridcast test-window` with the same frozen configs)
 
 **Blocked / needs owner**
-- **G1 approval**
 - M4 (foundation models: RQ2 TSFM side, RQ3) and M5 (battery: RQ4): on hold until the owner says go
 
 **Risks**

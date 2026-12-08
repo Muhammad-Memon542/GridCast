@@ -7,15 +7,16 @@ GridCast forecasts the next day's 24 hourly **day-ahead Ontario Zonal Prices** w
 - **Research:** a pre-registered benchmark, from naive baselines through LEAR, LightGBM and deep nets to time-series foundation models, on the market redesigned on 1 May 2025.
 - **Production:** a monitored daily pipeline that publishes a timestamped forecast before the 10:00 EPT day-ahead bid window closes.
 
-> **Status (December 2026):** RQ1 complete; specialist models validated and frozen; live system public since 2026-10-19. Test-window results stay sealed until gate G1 is approved. Each number below links to the file it comes from.
+> **Status (December 2026):** RQ1 complete; the five frozen specialist models scored once on the pre-registered test year (2025-11-01 to 2026-11-27); live system public since 2026-10-19. Foundation models (rest of RQ2), RQ3 and RQ4 follow. Each number below links to the file it comes from.
 
-**Technical report (interim):** [`paper/report.pdf`](paper/report.pdf), source in [`paper/report.tex`](paper/report.tex).
+**Technical report (v3, 21 pages):** [`paper/report.pdf`](paper/report.pdf), source in [`paper/report.tex`](paper/report.tex).
 
 ## Results so far
 
 | | Result | Source |
 | --- | --- | --- |
 | RQ1: did the redesign change prices? | Level: no (placebo-calibrated p = 0.47). Within-day volatility: yes, larger than at all 48 placebo dates (p = 0.020). Joint hypothesis not supported | [`docs/results/rq1.md`](docs/results/rq1.md) |
+| **Forecasting, test year (392 days, 2025-11 to 2026-11)** | LightGBM + CQR: CRPS 5.75, 10% below LEAR, 15% below SARIMAX, 23% below naive d-1 (DM and GW, Holm p < 0.001); 90% coverage 0.901 with intervals 22-35% narrower; only model in the 90% MCS. Median MAE not distinguishable from LEAR's (p = 0.39). Median 38% more accurate than IESO's own pre-dispatch price, issued 11 h later | [`docs/results/rq2.md`](docs/results/rq2.md) |
 | Forecasting, validation (2025-07 to 2025-10) | LightGBM + CQR: CRPS 3.82, 16-26% below SARIMAX, LEAR and naive d-1 (DM, Holm p < 0.001); 90% coverage 0.898; only model in the 90% MCS | [`docs/results/validation.md`](docs/results/validation.md) |
 | Live out-of-sample (from 2026-10-19) | 52 forecasts to 2026-12-09: CRPS 3.39, 90% coverage 0.895 | [GridCast-forecasts](https://github.com/Muhammad-Memon542/GridCast-forecasts) |
 
