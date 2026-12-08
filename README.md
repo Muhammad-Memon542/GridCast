@@ -7,7 +7,17 @@ GridCast forecasts the next day's 24 hourly **day-ahead Ontario Zonal Prices** w
 - **Research:** a pre-registered benchmark, from naive baselines through LEAR, LightGBM and deep nets to time-series foundation models, on the market redesigned on 1 May 2025.
 - **Production:** a monitored daily pipeline that publishes a timestamped forecast before the 10:00 EPT day-ahead bid window closes.
 
-> **Status:** Milestone M1 (data foundation); live collector running. No results yet. Every number this README will ever show is generated from a results file in this repo.
+> **Status (December 2026):** RQ1 complete; specialist models validated and frozen; live system public since 2026-10-19. Test-window results stay sealed until gate G1 is approved. Each number below links to the file it comes from.
+
+**Technical report (interim):** [`paper/report.pdf`](paper/report.pdf), source in [`paper/report.tex`](paper/report.tex).
+
+## Results so far
+
+| | Result | Source |
+| --- | --- | --- |
+| RQ1: did the redesign change prices? | Level: no (placebo-calibrated p = 0.47). Within-day volatility: yes, larger than at all 48 placebo dates (p = 0.020). Joint hypothesis not supported | [`docs/results/rq1.md`](docs/results/rq1.md) |
+| Forecasting, validation (2025-07 to 2025-10) | LightGBM + CQR: CRPS 3.82, 16-26% below SARIMAX, LEAR and naive d-1 (DM, Holm p < 0.001); 90% coverage 0.898; only model in the 90% MCS | [`docs/results/validation.md`](docs/results/validation.md) |
+| Live out-of-sample (from 2026-10-19) | 52 forecasts to 2026-12-09: CRPS 3.39, 90% coverage 0.895 | [GridCast-forecasts](https://github.com/Muhammad-Memon542/GridCast-forecasts) |
 
 ## Pre-registration
 
