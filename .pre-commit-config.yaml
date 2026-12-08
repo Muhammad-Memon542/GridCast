@@ -4,7 +4,7 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^tests/fixtures/  # recorded server output must stay byte-exact
+        exclude: ^(tests/fixtures/|site/assets/scenes\.js$)  # byte-exact fixtures; generated bundle
       - id: end-of-file-fixer
         exclude: ^tests/fixtures/
       - id: check-yaml
