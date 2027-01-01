@@ -26,6 +26,7 @@ LABELS = {
     "naive_d1": "Yesterday's price",
     "naive_d7": "Last week's price",
 }
+FOUNDATION_LABELS = {"chronos2": "Chronos-2, zero-shot", "blend": "LightGBM + Chronos-2 blend"}
 
 
 def _git(*args: str) -> str:
@@ -139,6 +140,39 @@ def rq2_test() -> dict[str, Any]:
     }
 
 
+def rq2_tsfm() -> dict[str, Any]:
+    """Zero-shot foundation model and blend on the same test window (RQ2a, RQ2b)."""
+    path = REPO_ROOT / "docs" / "results" / "rq2_tsfm.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    test = data["registered"]
+    keys = ("crps", "mae", "rmae", "coverage_80", "coverage_90", "width_90")
+    rows = [
+        {
+            "model": name,
+            "label": FOUNDATION_LABELS[name],
+            **{k: round(float(data["models"][name][k]), 4) for k in keys},
+        }
+        for name in (test["tsfm"], "blend")
+    ]
+    versus = {
+        rival: {k: round(float(c[k]), 6) for k in ("dm", "holm_p", "days_better")}
+        for rival, c in test["comparisons"].items()
+    }
+    return {
+        "models": rows,
+        "specialist": test["specialist"],
+        "versus": versus,
+        "rq2a_supported": test["rq2a_supported"],
+        "rq2b_supported": test["rq2b_supported"],
+        "tsfm_beats_specialist": test["tsfm_beats_specialist"],
+        "blend_weight": data["blend"]["tsfm_weight"],
+        "blend_p": data["blend"]["p_two_sided"],
+        "cold_snap_crps": data["cold_snap_crps"],
+    }
+
+
 def rq4() -> dict[str, Any]:
     """The battery study (M5): registered comparisons and the post hoc decomposition."""
     path = REPO_ROOT / "docs" / "results" / "rq4.json"
@@ -219,6 +253,7 @@ def build(out: Path | None = None) -> Path:
         "rq1_placebo": placebo(),
         "rq1": rq1(),
         "rq2_test": rq2_test(),
+        "rq2_tsfm": rq2_tsfm(),
         "rq4": rq4(),
         "status": status(rq1(), rq2_test()),
     }

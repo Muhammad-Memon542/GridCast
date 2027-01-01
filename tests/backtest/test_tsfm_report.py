@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from gridcast.backtest.freeze import FROZEN_DIR, TSFM_DIR, frozen_path
-from gridcast.backtest.tsfm_report import blend, registered_tests
+from gridcast.backtest.tsfm_report import _lines, blend, registered_tests
 
 DAYS = [date(2026, 1, 1) + timedelta(days=i) for i in range(200)]
 
@@ -55,3 +55,39 @@ def test_foundation_models_never_join_the_specialists() -> None:
     assert frozen_path("chronos2").parent == TSFM_DIR
     assert frozen_path("lgbm").parent == FROZEN_DIR
     assert "chronos2" not in {p.stem for p in FROZEN_DIR.glob("*.yaml")}
+
+
+def test_report_text_states_both_verdicts() -> None:
+    losses = {
+        "chronos2": _losses(5.0, 0),
+        "lgbm": _losses(6.0, 1),
+        "sarimax": _losses(7.0, 2),
+        "naive_d7": _losses(11.0, 3),
+    }
+    means = {"lgbm": 6.0, "chronos2": 5.0, "blend": 4.9}
+    plan = {"revenue_per_mw_year": 30_000.0, "share_of_perfect_foresight": 0.6}
+    lead = {"mean_per_day": 100.0, "ci95": [-50.0, 250.0]}
+    plans = ("median", "mean", "rolling_48h")
+    record = {
+        "registered": registered_tests(losses, "chronos2", "lgbm"),
+        "blend": {
+            "specialist": "lgbm",
+            "tsfm": "chronos2",
+            "tsfm_weight": 0.6,
+            "p_two_sided": {"blend vs lgbm": 0.01},
+        },
+        "monthly_crps": {"2026-01": means},
+        "cold_snap_crps": means,
+        "without_cold_snap": {"crps": means, "p_tsfm_vs_specialist": 0.2},
+        "battery": {
+            "model": "chronos2",
+            "against": "lgbm",
+            "strategies": dict.fromkeys(plans, plan),
+            "lead_over_published": dict.fromkeys(plans, lead),
+            "spearman_six_models": -0.9,
+        },
+    }
+    text = "\n".join(_lines(record))
+    assert "zero-shot beats simple baselines:** **supported**" in text
+    assert "**not supported**. The difference is significant the other way" in text
+    assert "+100 (95% CI -50 to +250)" in text
