@@ -388,8 +388,15 @@ function renderFindings(site) {
     const w = test.window;
     const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "UTC" });
     set("fi-window", `${w.days} days, ${fmt(w.start)} to ${fmt(w.end)}`);
-    const o3 = test.o3 && test.o3["DA OZP"];
-    if (o3) set("k-o3", `−${Math.round((1 - o3.mae_ours / o3.mae_operator) * 100)}%`);
+    const fair = test.o3 && test.o3["published DA as RT forecast"];
+    if (fair) {
+      set("fi-o3-us", money(fair.mae_ours));
+      set("fi-o3-op", money(fair.mae_operator));
+      set("fi-o3-da", money(fair.mae_published_da));
+    }
+    const width = Object.fromEntries(models.map((m) => [m.model.replace("+cqr", ""), m.width_90]));
+    const sharper = ["sarimax", "lear", "naive_d1"].filter((k) => width[k]).map((k) => 1 - width.lgbm / width[k]);
+    if (sharper.length) set("k-sharp", `${Math.round(Math.min(...sharper) * 100)}–${Math.round(Math.max(...sharper) * 100)}%`);
   }
   if (gains.length) set("k-skill", `${Math.round(Math.min(...gains) * 100)}–${Math.round(Math.max(...gains) * 100)}%`);
 
@@ -415,7 +422,7 @@ function bibtex() {
   title       = {Probabilistic Forecasting of Ontario Day-Ahead Electricity Prices after Market Renewal: A Pre-registered Study},
   institution = {Department of Statistical Sciences, University of Toronto},
   type        = {Technical report},
-  number      = {Version 3},
+  number      = {Version 3.1},
   year        = {2026},
   month       = dec,
   url         = {https://gridcast.muhammadmemon.ca/report/GridCast_Technical_Report.pdf}

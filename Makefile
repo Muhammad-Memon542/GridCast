@@ -91,7 +91,11 @@ results:  ## (M2/M3, after G1) RQ1 verdict + validation + RQ2 test window -> doc
 
 figures:  ## (M2-T4) Regenerate paper figures -> paper/figures/
 	uv run --locked --group figures python scripts/figures/rq1_figures.py
-paper:  ## (M7) Build the paper
-	@echo "make $@: not implemented yet (milestone M7)"; exit 1
+paper:  ## (M7) Build the report PDF and refresh the site's copy and page previews
+	cd paper && pdflatex -interaction=nonstopmode -halt-on-error report.tex >/dev/null && \
+		pdflatex -interaction=nonstopmode -halt-on-error report.tex >/dev/null && \
+		pdflatex -interaction=nonstopmode -halt-on-error report.tex | grep -E "Output written|undefined" ; rm -f report.aux report.log report.out report.toc
+	cp paper/report.pdf site/report/GridCast_Technical_Report.pdf
+	uv run --no-project --with pypdfium2 --with pillow python scripts/figures/report_previews.py
 serve:  ## (M6) Run the API
 	@echo "make $@: not implemented yet (milestone M6)"; exit 1

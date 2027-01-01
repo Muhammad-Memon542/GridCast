@@ -9,7 +9,7 @@ GridCast forecasts the next day's 24 hourly **day-ahead Ontario Zonal Prices** w
 
 > **Status (December 2026):** RQ1 complete; the five frozen specialist models scored once on the pre-registered test year (2025-11-01 to 2026-11-27); live system public since 2026-10-19. Foundation models (rest of RQ2), RQ3 and RQ4 follow. Each number below links to the file it comes from.
 
-**Technical report (v3, 21 pages):** [`paper/report.pdf`](paper/report.pdf), source in [`paper/report.tex`](paper/report.tex).
+**Technical report (v3.1, 21 pages):** [`paper/report.pdf`](paper/report.pdf), source in [`paper/report.tex`](paper/report.tex).
 
 ## Results so far
 

@@ -23,14 +23,14 @@
 \author{Muhammad Memon\\[2pt]
 \small Department of Statistical Sciences, University of Toronto\\
 \small \href{mailto:muhammadmemon542@gmail.com}{muhammadmemon542@gmail.com}}
-\date{\small Technical report, version 3 \quad$\cdot$\quad 8 December 2026\\[2pt]
+\date{\small Technical report, version 3.1 \quad$\cdot$\quad 1 January 2027\\[2pt]
 Includes the pre-registered test window for the five frozen specialist models.}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-\noindent On 1 May 2025 Ontario replaced its uniform real-time electricity price with a day-ahead market and locational pricing. We study price forecasting in the redesigned market under a pre-registered design: research questions, data splits, metrics and decision rules were fixed and hashed before any model was fitted, and model configurations were frozen before the test window was opened. This report covers two of four registered questions. First, a structural-break analysis calibrated against 48 placebo dates in the old market finds that the redesign did not shift the price level by more than ordinary year-to-year variation (calibrated $p = 0.47$), but coincided with an increase in within-day volatility larger than at every placebo date ($p = 0.020$); the registered joint hypothesis is not supported. Second, we forecast the next day's 24 hourly day-ahead zonal prices as 21 quantiles, using LightGBM quantile regression calibrated by rolling conformalized quantile regression (CQR). On the pre-registered test window, 392 days from November 2025 to November 2026 that include a winter cold snap, it attains a CRPS of \$5.75/MWh, 10\% below LEAR, 15\% below SARIMAX and 23\% below the previous-day price. All differences are significant after Holm correction under both Diebold--Mariano and Giacomini--White tests, and LightGBM is the only member of the 90\% model confidence set. Its 90\% intervals cover 90.1\% of prices while being 22--35\% narrower than the benchmarks'. Its median is no more accurate than LEAR's (MAE \$16.18 against \$16.58, $p = 0.39$), so the gain lies in the distribution rather than the point forecast. Issued eleven hours earlier, its median is also 38\% more accurate than the operator's own pre-dispatch price. Over 52 consecutive live forecasts published before the 10:00 bid deadline, the out-of-sample CRPS is \$3.39/MWh and the 90\% intervals cover 89.5\% of prices. Price spikes remain the main weakness.
+\noindent On 1 May 2025 Ontario replaced its uniform real-time electricity price with a day-ahead market and locational pricing. We study price forecasting in the redesigned market under a pre-registered design: research questions, data splits, metrics and decision rules were fixed and hashed before any model was fitted, and model configurations were frozen before the test window was opened. This report covers two of four registered questions. First, a structural-break analysis calibrated against 48 placebo dates in the old market finds that the redesign did not shift the price level by more than ordinary year-to-year variation (calibrated $p = 0.47$), but coincided with an increase in within-day volatility larger than at every placebo date ($p = 0.020$); the registered joint hypothesis is not supported. Second, we forecast the next day's 24 hourly day-ahead zonal prices as 21 quantiles, using LightGBM quantile regression calibrated by rolling conformalized quantile regression (CQR). On the pre-registered test window, 392 days from November 2025 to November 2026 that include a winter cold snap, it attains a CRPS of \$5.75/MWh, 10\% below LEAR, 15\% below SARIMAX and 23\% below the previous-day price. All differences are significant after Holm correction under both Diebold--Mariano and Giacomini--White tests, and LightGBM is the only member of the 90\% model confidence set. Its 90\% intervals cover 90.1\% of prices while being 22--35\% narrower than the benchmarks'. Its median is no more accurate than LEAR's (MAE \$16.18 against \$16.58, $p = 0.39$), so the gain lies in the distribution rather than the point forecast. Over 52 consecutive live forecasts published before the 10:00 bid deadline, the out-of-sample CRPS is \$3.39/MWh and the 90\% intervals cover 89.5\% of prices. Price spikes remain the main weakness.
 
 \medskip\noindent\textbf{Keywords:} electricity price forecasting; probabilistic forecasting; conformal prediction; quantile regression; structural change; pre-registration.
 \end{abstract}
@@ -53,7 +53,7 @@ This report presents RQ1 in full and the specialist-model part of RQ2: five froz
 \begin{enumerate}
 \item A point-in-time data pipeline that records when each market report became public, with automated tests that no feature uses information published after the forecast's issue time (Section~\ref{sec:data}).
 \item A placebo-calibrated test of the redesign's effect. The originally registered rule declared a break at one in five old-market dates where nothing changed; calibrating each statistic against 48 placebo dates separates the redesign from ordinary drift (Sections~\ref{sec:rq1-methods} and \ref{sec:rq1-results}).
-\item A calibrated probabilistic forecaster for the new day-ahead price, compared with standard benchmarks and with the operator's own forecast on a 392-day pre-registered test window under multiple-comparison control (Section~\ref{sec:test-results}), and run live with an append-only public record (Section~\ref{sec:live-results}).
+\item A calibrated probabilistic forecaster for the new day-ahead price, compared with standard benchmarks on a 392-day pre-registered test window under multiple-comparison control (Section~\ref{sec:test-results}), and run live with an append-only public record (Section~\ref{sec:live-results}).
 \end{enumerate}
 
 Section~\ref{sec:related} reviews related work. Section~\ref{sec:data} describes the market and the data, Section~\ref{sec:design} the study design and Section~\ref{sec:methods} the methods. Section~\ref{sec:results} reports results, Section~\ref{sec:discussion} discusses them and Section~\ref{sec:limitations} lists limitations. Appendices give configurations and supplementary tables.
@@ -228,7 +228,7 @@ The average approximates $\int_0^1 \rho_\tau\,d\tau$, which is half the CRPS in 
 
 Models are compared on daily losses (the mean CRPS over a day's 24 hours, or the daily mean absolute error) with the multivariate Diebold--Mariano test \citep{diebold1995}, Holm-corrected within each table \citep{holm1979}, and with the 90\% model confidence set \citep{hansen2011}, computed with a stationary bootstrap \citep{politis1994} with mean block length 7 days and \num{10000} replications. As pre-registered, the Diebold--Mariano statistic treats day-ahead forecasts as one step ahead and uses no autocorrelation correction, as in \citet{lago2021}; on the test window we also report the Giacomini--White test of conditional predictive ability \citep{giacomini2006}, per-hour Diebold--Mariano tests and, as a robustness check that is not registered, Diebold--Mariano statistics with a Newey--West variance (6 lags). Confidence intervals for relative skill and coverage come from a moving-block bootstrap over days with 7-day blocks.
 
-\paragraph{Operator reference (O3).} The Independent Electricity System Operator (IESO) publishes its own pre-dispatch price forecasts. As registered, we compare our median, issued at 09:00 on the day before delivery, with the operator's first pre-dispatch price for each hour, published at about 20:00 that evening: about eleven hours later, and after the day-ahead results are known, so the comparison favours the operator. The hypothesis is supported if our MAE is lower with a Diebold--Mariano $p < 0.05$ on daily L1 losses.
+\paragraph{Operator reference (O3).} The IESO publishes pre-dispatch prices: advisory outputs of the hourly calculation engine that carries day-ahead schedules into real-time operations \citep{ieso2025engines}. They are not a forecast of the day-ahead price. As registered, we compare our median, issued at 09:00 on the day before delivery, with the operator's first pre-dispatch price for each hour, published at about 20:14 EST that evening. The hypothesis is supported if our MAE is lower with a Diebold--Mariano $p < 0.05$ on daily L1 losses. We treat the result as a reference, not a contest between like forecasts: when the pre-dispatch price appears, the day-ahead price for the same hours has been public for about seven hours.
 
 \section{Results}
 \label{sec:results}
@@ -389,7 +389,7 @@ Naive $D-7$ & $-11.18$ & $<10^{-15}$ & $<10^{-9}$ & $<10^{-8}$ & 24 & $-10.74$ &
 \label{fig:test-cumulative}
 \end{figure}
 
-\paragraph{Against the operator (O3).} Our 09:00 median is more accurate than the operator's first pre-dispatch price, despite being issued about eleven hours earlier and without the day-ahead results (Table~\ref{tab:o3}). For the day-ahead price its MAE is 38\% lower; for the hourly real-time price, which neither forecast targets directly, it is 20\% lower. The registered O3 hypothesis is supported for both.
+\paragraph{Against the operator (O3).} The registered O3 criterion is met for both targets (Table~\ref{tab:o3}), but it says less than it seems to. The day-ahead row scores a real-time planning signal on a price it does not target, and which was already public when the signal was issued; we draw no conclusion from it. The real-time row is the natural yardstick. There our median has a 20\% lower MAE than the operator's price, but a median absolute error that is no lower (\$15.4 against \$14.0/MWh), so the gap comes from the operator's largest misses. More tellingly, a benchmark that was not registered beats both: reusing the published day-ahead price as the real-time forecast has an MAE of \$26.7/MWh. What the comparison does show is that a forecast made before the day-ahead auction comes within 10\% of that auction's own price as a guide to real time (\$29.2 against \$26.7/MWh).
 
 \begin{table}[htbp]
 \centering\small
@@ -401,6 +401,8 @@ Target & Days & MAE, ours & MAE, operator & DM stat. & $p$ & Supported \\
 \midrule
 Day-ahead OZP & 391 & 16.20 & 26.09 & 6.29 & $2\times10^{-10}$ & yes \\
 Real-time OZP (hourly mean) & 388 & 29.19 & 36.34 & 5.10 & $2\times10^{-7}$ & yes \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Not registered:} published day-ahead price as the real-time forecast, same 388 days: MAE 26.67} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -483,12 +485,13 @@ Validation CRPS, for reference & 3.82 & 98\% interval (\$62.9) & 0.971 \\
 \item \textbf{One test year.} The test window covers a single winter, and one five-day event dominates its errors. The skill intervals in Table~\ref{tab:test} are correspondingly wide, and the margin over LEAR could be smaller in a calmer year or larger in a harsher one.
 \item \textbf{Exposure before the test.} As disclosed in the pre-registration, data-quality checks exposed summary statistics and a few dozen individual test-window prices before the seal was opened. No model was fitted, tuned or selected on them, and all configurations were frozen almost six weeks before the test run.
 \item \textbf{Temporal dependence.} Hourly prices are not exchangeable, so conformal coverage is checked empirically, not guaranteed. Bootstrap intervals use 7-day blocks to allow for dependence between days.
+\item \textbf{Operator reference.} The registered O3 comparison is not like for like (Section~\ref{sec:test-results}). Versions 1 to 3 of this report presented its day-ahead row as a 38\% improvement on the operator's forecast; version 3.1 withdraws that reading.
 \item \textbf{Scope.} This report covers the specialist side of RQ2. The zero-shot foundation models and the neural tier, RQ3 and RQ4 are still to come, and the live record does not yet include LEAR or SARIMAX.
 \end{itemize}
 
 \section{Conclusion and next steps}
 
-Ontario's 2025 market redesign made day-ahead prices markedly more volatile within the day, without shifting their level beyond ordinary variation. In this market, on a pre-registered test year that includes a severe cold snap, a conformally calibrated gradient-boosted quantile model beats LEAR, SARIMAX and the previous-day price by 10--23\% in CRPS, is the only member of the 90\% model confidence set, keeps nominal coverage with intervals a fifth to a third narrower, and is more accurate than the operator's own later pre-dispatch price. Its median is no better than LEAR's: the gain is in the distribution. Its weakness, shared by every model, is the upper tail during price spikes. Next, we will (i) add neural forecasters and zero-shot time-series foundation models to complete RQ2, and use them for RQ3; (ii) target the spike problem with extreme-value upper tails and scarcity features; and (iii) simulate a 100\,MW / 400\,MWh battery dispatched on the forecasts, to test whether better calibration earns more revenue (RQ4).
+Ontario's 2025 market redesign made day-ahead prices markedly more volatile within the day, without shifting their level beyond ordinary variation. In this market, on a pre-registered test year that includes a severe cold snap, a conformally calibrated gradient-boosted quantile model beats LEAR, SARIMAX and the previous-day price by 10--23\% in CRPS, is the only member of the 90\% model confidence set, and keeps nominal coverage with intervals a fifth to a third narrower. Its median is no better than LEAR's: the gain is in the distribution. Its weakness, shared by every model, is the upper tail during price spikes. Next, we will (i) add neural forecasters and zero-shot time-series foundation models to complete RQ2, and use them for RQ3; (ii) target the spike problem with extreme-value upper tails and scarcity features; and (iii) simulate a 100\,MW / 400\,MWh battery dispatched on the forecasts, to test whether better calibration earns more revenue (RQ4).
 
 \section*{Reproducibility and data}
 
@@ -543,6 +546,9 @@ Holm, S. (1979). A simple sequentially rejective multiple test procedure. \emph{
 
 \bibitem[Hong et~al.(2016)]{hong2016}
 Hong, T., Pinson, P., Fan, S., Zareipour, H., Troccoli, A. and Hyndman, R.~J. (2016). Probabilistic energy forecasting: Global Energy Forecasting Competition 2014 and beyond. \emph{International Journal of Forecasting}, 32(3), 896--913.
+
+\bibitem[IESO(2025)]{ieso2025engines}
+Independent Electricity System Operator (2025). \emph{Guide to IESO Market Calculation Engines}. IESO Training, November 2025.
 
 \bibitem[Kath and Ziel(2021)]{kath2021}
 Kath, C. and Ziel, F. (2021). Conformal prediction interval estimation and applications to day-ahead and intraday power markets. \emph{International Journal of Forecasting}, 37(2), 777--799.
