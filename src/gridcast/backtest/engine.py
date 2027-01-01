@@ -166,7 +166,7 @@ def run_backtest(
         history.append(record)
 
     result.forecasts = pd.concat(history, ignore_index=True) if history else pd.DataFrame()
-    if out_dir is not None:
+    if out_dir is not None and result.fits:  # a fully cached rerun keeps the original timings
         timing = {
             "fit_seconds": result.fit_seconds,
             "predict_seconds": result.predict_seconds,

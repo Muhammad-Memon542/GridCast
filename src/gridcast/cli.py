@@ -57,6 +57,12 @@ def _parser() -> argparse.ArgumentParser:
     fz.add_argument("--from-study", action="store_true", help="use the best Optuna trial's params")
     fz.add_argument("--calibrate", action="store_true", help="apply rolling CQR (M3-T8)")
     sub.add_parser("validation", help="compare all frozen models on the validation window")
+    bat = sub.add_parser("battery", help="RQ4 battery study on the test window (M5)")
+    bat.add_argument(
+        "--validation",
+        action="store_true",
+        help="choose lambda and the strategy on validation -> configs/battery_selected.yaml",
+    )
     tw = sub.add_parser(
         "test-window", help="score all frozen models on the test window (after G1, ADR-011)"
     )
@@ -215,6 +221,13 @@ def _validation(args: argparse.Namespace, settings: Settings) -> int:  # pragma:
     return 0
 
 
+def _battery(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no cover
+    from gridcast.battery.report import build, choose
+
+    print(choose(settings.data_dir) if args.validation else build(settings.data_dir))
+    return 0
+
+
 def _test_window(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no cover
     from gridcast.backtest.holdout_report import build
 
@@ -317,6 +330,7 @@ COMMANDS = {
     "live": _live,
     "scorecard": _scorecard,
     "test-window": _test_window,
+    "battery": _battery,
     "site-data": _site_data,
     "collect": _collect,
     "gaps": _gaps,
