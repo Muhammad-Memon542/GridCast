@@ -39,7 +39,7 @@ from gridcast.battery.study import (
 )
 from gridcast.config import REPO_ROOT, load_project_config, load_yaml
 from gridcast.evaluate.metrics import Scores
-from gridcast.evaluate.report import comparison_markdown, daily_losses
+from gridcast.evaluate.report import _p, comparison_markdown, daily_losses
 from gridcast.evaluate.significance import dm_test, gw_test, holm
 
 ENSEMBLE = REPO_ROOT / "configs" / "ensemble_selected.yaml"
@@ -236,6 +236,7 @@ def _lines(r: dict[str, Any]) -> list[str]:
     t, b = r["registered"], r["blend"]
     say = {True: "**supported**", False: "**not supported**"}
     lines = [
+        "",
         "## Registered tests",
         "",
         f"`{t['tsfm']}` is the foundation model and `{t['specialist']}` the specialist with the"
@@ -247,7 +248,7 @@ def _lines(r: dict[str, Any]) -> list[str]:
     for rival, c in t["comparisons"].items():
         lines.append(
             f"| `{rival}` | {c['crps_tsfm']:.3f} | {c['crps_rival']:.3f} | {c['dm']:.2f}"
-            f" | {c['holm_p']:.2g} | {c['gw_p']:.2g} | {c['days_better']:.0%} |"
+            f" | {_p(c['holm_p'])} | {_p(c['gw_p'])} | {c['days_better']:.0%} |"
         )
     snap, rest, bat = r["cold_snap_crps"], r["without_cold_snap"], r["battery"]
     plans = {
