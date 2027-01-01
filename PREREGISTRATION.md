@@ -123,4 +123,6 @@ Each amendment is dated, gives its reason, and is committed before any model tou
 
 ## 12. Deviations (after the first test-window model run)
 
-_None yet._ Each deviation is dated, gives its reason and expected effect, and is repeated in the paper.
+Each deviation is dated, gives its reason and expected effect, and is repeated in the paper.
+
+- **2027-01-01, O3 interpretation and a post hoc benchmark (after the test run; no registered result changes).** The registered O3 comparison is still computed and reported unchanged, and its criterion is met for both targets. It is no longer presented as evidence of beating the operator, because pre-dispatch prices are advisory outputs for real-time operations, not a day-ahead price forecast, and the day-ahead price was public before they were issued. A benchmark chosen after seeing the results, the published day-ahead price reused as the real-time forecast, is reported next to it and labelled as not registered: it is more accurate than both (MAE 26.67 against 29.19 and 36.34 $/MWh). Expected effect: a weaker, accurate claim (ADR-014).

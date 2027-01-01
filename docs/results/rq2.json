@@ -100,6 +100,16 @@
    "dm_statistic": 5.097260642333563,
    "p_value": 1.7230185789252062e-07,
    "supported": true
+  },
+  "published DA as RT forecast": {
+   "days": 388,
+   "mae_published_da": 26.673603146477664,
+   "mae_ours": 29.190466226353756,
+   "mae_operator": 36.335152938860254,
+   "median_ae_ours": 15.371222378673766,
+   "median_ae_operator": 13.967083333333333,
+   "p_better_than_ours": 4.402256564839391e-06,
+   "p_better_than_operator": 7.105427357601002e-15
   }
  },
  "daily_crps": {

@@ -1,10 +1,15 @@
 """O3, the operator reference (ADR-009 option A; pre-registration §7, O3 row).
 
 Our 09:00 D-1 forecast (the champion's median) against the operator's *first* pre-dispatch
-vintage for D, issued about 20:00 EST on D-1: about 11 hours later and with the day-ahead
-results known, so the comparison favours the operator (§8). Reported against both the DA
-OZP and the RT OZP. Supported if our MAE is lower and the DM test (daily L1 losses,
-H1: ours better) gives p < 0.05.
+vintage for D, issued about 20:00 EST on D-1. Reported against both the DA OZP and the RT
+OZP. Supported if our MAE is lower and the DM test (daily L1 losses, H1: ours better) gives
+p < 0.05.
+
+How to read it (ADR-014): this is a reference, not a like-for-like contest. Pre-dispatch
+prices are advisory outputs of the engine that prepares real-time operations, not a
+day-ahead price forecast, and the day-ahead price they are scored on in the DA row was
+already public about seven hours earlier. ``published_da`` is the fair yardstick for the RT
+row: it simply reuses that published day-ahead price.
 """
 
 from __future__ import annotations
@@ -37,13 +42,42 @@ def first_vintage(predisp: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     return price, issued
 
 
-def compare(ours: pd.Series, operator: pd.Series, actual: pd.Series) -> dict[str, Any]:
-    """MAE of our median vs the operator's projection, on delivery days with all 24 hours."""
-    frame = pd.DataFrame({"ours": ours, "operator": operator, "actual": actual}).dropna()
+def _full_days(columns: dict[str, pd.Series]) -> pd.DataFrame:
+    """Hours where every series has a value, on delivery days with all 24 of them."""
+    frame = pd.DataFrame(columns).dropna()
     days, _ = ts_to_delivery(pd.Series(pd.DatetimeIndex(frame.index)))
     frame["day"] = days.to_numpy()
-    full = frame.groupby("day")["actual"].transform("size") == 24
-    frame = frame[full]
+    return frame[frame.groupby("day")["actual"].transform("size") == 24]
+
+
+def published_da(
+    ours: pd.Series, operator: pd.Series, da: pd.Series, rt: pd.Series
+) -> dict[str, Any]:
+    """Post hoc (ADR-014): the day-ahead price, public since ~13:30, as a real-time forecast.
+
+    Scored on the same hours as the RT row of O3; p-values are one-sided DM tests that the
+    published price is the more accurate one.
+    """
+    frame = _full_days({"ours": ours, "operator": operator, "da": da, "actual": rt})
+    if frame.empty:
+        return {"days": 0}
+    err = {k: (frame[k] - frame["actual"]).abs() for k in ("ours", "operator", "da")}
+    loss = {k: e.groupby(frame["day"]).sum().to_numpy() for k, e in err.items()}
+    return {
+        "days": int(frame["day"].nunique()),
+        "mae_published_da": float(err["da"].mean()),
+        "mae_ours": float(err["ours"].mean()),
+        "mae_operator": float(err["operator"].mean()),
+        "median_ae_ours": float(err["ours"].median()),
+        "median_ae_operator": float(err["operator"].median()),
+        "p_better_than_ours": dm_test(loss["ours"], loss["da"], "b_better").p_value,
+        "p_better_than_operator": dm_test(loss["operator"], loss["da"], "b_better").p_value,
+    }
+
+
+def compare(ours: pd.Series, operator: pd.Series, actual: pd.Series) -> dict[str, Any]:
+    """MAE of our median vs the operator's projection, on delivery days with all 24 hours."""
+    frame = _full_days({"ours": ours, "operator": operator, "actual": actual})
     if frame.empty:
         return {"days": 0}
     err_ours = (frame["ours"] - frame["actual"]).abs()

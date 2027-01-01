@@ -7,7 +7,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from gridcast.evaluate.o3 import compare, first_vintage
+from gridcast.evaluate.o3 import compare, first_vintage, published_da
 from gridcast.timeutil.ieso import he_to_ts_utc
 
 DAY = date(2025, 11, 4)
@@ -70,3 +70,20 @@ def test_compare_scores_whole_days_and_applies_the_dm_rule() -> None:
     assert result["mae_ours"] < result["mae_operator"]
     assert result["supported"] is True
     assert compare(noisy_ours, noisy_operator, actual.iloc[:0])["days"] == 0
+
+
+def test_published_da_is_scored_on_the_same_whole_days() -> None:
+    hours = pd.DatetimeIndex(
+        [t for d in pd.date_range("2025-11-04", periods=30) for t in _hours(d.date())]
+    )
+    rng = np.random.default_rng(1)
+    rt = pd.Series(60 + rng.normal(0, 10, size=len(hours)), index=hours)
+    da = rt + rng.normal(0, 1, size=len(hours))
+    ours = rt + rng.normal(0, 4, size=len(hours))
+    operator = (rt + rng.normal(0, 8, size=len(hours))).iloc[:-1]  # last day incomplete
+    r = published_da(ours, operator, da, rt)
+    assert r["days"] == 29
+    assert r["mae_published_da"] < r["mae_ours"] < r["mae_operator"]
+    assert r["p_better_than_ours"] < 0.05
+    assert r["p_better_than_operator"] < 0.05
+    assert published_da(ours, operator, da, rt.iloc[:0])["days"] == 0

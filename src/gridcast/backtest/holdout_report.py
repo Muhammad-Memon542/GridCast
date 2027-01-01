@@ -19,7 +19,7 @@ from gridcast.backtest.freeze import FROZEN_DIR, load_frozen
 from gridcast.backtest.runner import run_test
 from gridcast.config import Settings, load_project_config
 from gridcast.evaluate.metrics import Scores
-from gridcast.evaluate.o3 import compare, first_vintage
+from gridcast.evaluate.o3 import compare, first_vintage, published_da
 from gridcast.evaluate.report import comparison_markdown, daily_losses
 
 
@@ -104,9 +104,14 @@ def o3_section(
         "",
         f"Champion **{champion}** (lowest validation CRPS), median issued 09:00 Toronto on D-1,"
         " against the operator's first pre-dispatch vintage for D (published about 20:00 EST"
-        " on D-1: about 11 hours later and with the day-ahead results known, so the comparison"
-        " favours the operator). Test-window days with both forecasts. Supported if our"
-        " MAE is lower and the DM test on daily L1 losses gives p < 0.05.",
+        " on D-1). Test-window days with both. Supported, as registered, if our MAE is lower"
+        " and the DM test on daily L1 losses gives p < 0.05.",
+        "",
+        "**A reference, not a like-for-like contest (ADR-014).** Pre-dispatch prices are"
+        " advisory outputs of the engine that prepares real-time operations, not a day-ahead"
+        " price forecast, and the day-ahead price in the first row was already public about"
+        " seven hours before they were issued. The second row is the natural yardstick, and"
+        " there the simplest forecast of all beats both (below).",
         "",
         "| Target | Days | MAE ours ($/MWh) | MAE operator ($/MWh) | DM statistic"
         " | p (ours better) | Supported |",
@@ -124,4 +129,19 @@ def o3_section(
             f"| {name} | {r['days']} | {r['mae_ours']:.2f} | {r['mae_operator']:.2f}"
             f" | {r['dm_statistic']:.2f} | {r['p_value']:.3g} | {verdict} |"
         )
+    fair = published_da(ours, operator, actual_da, actual_rt)
+    if fair["days"]:
+        results["published DA as RT forecast"] = fair
+        lines += [
+            "",
+            "Post hoc benchmark (not registered): reusing the published day-ahead price as the"
+            f" real-time forecast, on the same {fair['days']} days, has MAE"
+            f" **{fair['mae_published_da']:.2f}** $/MWh, lower than ours"
+            f" ({fair['mae_ours']:.2f}, one-sided DM p = {fair['p_better_than_ours']:.2g}) and"
+            f" the operator's ({fair['mae_operator']:.2f},"
+            f" p = {fair['p_better_than_operator']:.2g}). Median absolute error:"
+            f" {fair['median_ae_ours']:.1f} ours, {fair['median_ae_operator']:.1f} operator."
+            " Our forecast is issued before that price exists; the operator's projection is"
+            " issued after.",
+        ]
     return "\n".join(lines) + "\n", results

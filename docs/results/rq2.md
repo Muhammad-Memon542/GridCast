@@ -56,9 +56,13 @@ Significance on 392 common days (daily losses).
 
 ## O3: operator reference (ADR-009 option A)
 
-Champion **lgbm+cqr** (lowest validation CRPS), median issued 09:00 Toronto on D-1, against the operator's first pre-dispatch vintage for D (published about 20:00 EST on D-1: about 11 hours later and with the day-ahead results known, so the comparison favours the operator). Test-window days with both forecasts. Supported if our MAE is lower and the DM test on daily L1 losses gives p < 0.05.
+Champion **lgbm+cqr** (lowest validation CRPS), median issued 09:00 Toronto on D-1, against the operator's first pre-dispatch vintage for D (published about 20:00 EST on D-1). Test-window days with both. Supported, as registered, if our MAE is lower and the DM test on daily L1 losses gives p < 0.05.
+
+**A reference, not a like-for-like contest (ADR-014).** Pre-dispatch prices are advisory outputs of the engine that prepares real-time operations, not a day-ahead price forecast, and the day-ahead price in the first row was already public about seven hours before they were issued. The second row is the natural yardstick, and there the simplest forecast of all beats both (below).
 
 | Target | Days | MAE ours ($/MWh) | MAE operator ($/MWh) | DM statistic | p (ours better) | Supported |
 | --- | --- | --- | --- | --- | --- | --- |
 | DA OZP | 391 | 16.20 | 26.09 | 6.29 | 1.55e-10 | yes |
 | RT OZP (hourly mean) | 388 | 29.19 | 36.34 | 5.10 | 1.72e-07 | yes |
+
+Post hoc benchmark (not registered): reusing the published day-ahead price as the real-time forecast, on the same 388 days, has MAE **26.67** $/MWh, lower than ours (29.19, one-sided DM p = 4.4e-06) and the operator's (36.34, p = 7.1e-15). Median absolute error: 15.4 ours, 14.0 operator. Our forecast is issued before that price exists; the operator's projection is issued after.

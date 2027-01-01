@@ -113,6 +113,13 @@ Two logs live here:
 - Constraints kept: no raw Grid Status series is republished (ADR-001); IESO's copyright notice appears on every page and in `scorecard.json` (V-16); test-window research results appear only after G1 (ADR-011); a link from muhammadmemon.ca goes live only after this site is up.
 - Consequences: from 2026-10-18 the live forecasts are public, timestamped and can't be quietly edited, so they double as an out-of-sample record of the frozen LightGBM + CQR model.
 
+### ADR-014 — O3 is reported as a reference, not as beating the operator
+- Status: **Accepted** (owner, 2027-01-01)
+- Context: both sites, the resume and report v3 said GridCast's median beat the grid operator's own forecast by 38%. That figure scores the operator's first pre-dispatch vintage on the **day-ahead** price. IESO's *Guide to IESO Market Calculation Engines* (November 2025, pp. 5–8) describes pre-dispatch prices as "advisory" and "not used for settlement": they carry day-ahead schedules into real-time operations. The day-ahead price for the same hours is published at about 13:30 EPT; the first complete pre-dispatch vintage appears at 20:10–22:21 EST (median 20:14, all 391 test days).
+- Evidence (test year, 388 days, real-time price): MAE 29.19 (ours), 36.34 (operator), **26.67 (published day-ahead price reused)**; the last beats both (one-sided DM p = 4e-6 and 7e-15). The operator's median absolute error (14.0) is lower than ours (15.4).
+- Decision: keep the registered O3 computation and verdict unchanged; drop the "beats the operator" headline everywhere; lead with the like-for-like result (10–23% lower CRPS than LEAR, SARIMAX and persistence); report the published-price benchmark next to O3, labelled post hoc.
+- Consequences: `evaluate/o3.py` and `docs/results/rq2.{md,json}` carry the benchmark; report v3.1; pre-registration §12 records the change of interpretation.
+
 ---
 
 ## Verification log
