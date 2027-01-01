@@ -1,0 +1,23 @@
+# Frozen chronos2 config (ADR-011). Do not edit; once committed it can unseal the test.
+model: chronos2
+params:
+  context_days: null
+  covariates: true
+calibrate_cqr: false
+params_source: ADR-015 grid, lowest validation CRPS (zero-shot, pinned weights)
+validation_scores:
+  n: 2952.0
+  crps: 3.712382
+  mae: 10.656867
+  rmse: 18.43966
+  rmae: 0.457131
+  coverage_80: 0.750678
+  coverage_90: 0.852642
+  width_80: 30.943388
+  width_90: 42.269912
+  spike_mae: 42.60637
+  spike_precision: 0.656442
+  spike_recall: 0.569149
+frozen_at_utc: '2027-01-01T08:33:31+00:00'
+code_git_sha: 144ab26
+data_snapshot_id: 65d7334f0bffd7e4

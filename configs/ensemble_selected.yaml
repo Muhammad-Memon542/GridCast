@@ -1,0 +1,18 @@
+study: RQ2 blend (secondary)
+specialist: lgbm
+tsfm: chronos2
+tsfm_weight: 0.6
+validation_crps:
+  '0.0': 3.8187
+  '0.1': 3.7246
+  '0.2': 3.6536
+  '0.3': 3.6019
+  '0.4': 3.5678
+  '0.5': 3.5506
+  '0.6': 3.5501
+  '0.7': 3.5656
+  '0.8': 3.5978
+  '0.9': 3.6465
+  '1.0': 3.7124
+frozen_at_utc: '2027-01-01T08:33:48+00:00'
+code_git_sha: 144ab26
