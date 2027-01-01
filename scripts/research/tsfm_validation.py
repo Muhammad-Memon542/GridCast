@@ -5,7 +5,7 @@
 
 Grid and rule fixed in docs/decisions.md ADR-015 before the first score: context
 {56 days, everything} x covariates {off, on} x {raw, CQR}; the lowest validation CRPS is
-frozen. ``--freeze`` writes configs/frozen/chronos2.yaml.
+frozen. ``--freeze`` writes configs/frozen/tsfm/chronos2.yaml.
 """
 
 from __future__ import annotations

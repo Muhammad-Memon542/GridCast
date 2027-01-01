@@ -1,0 +1,36 @@
+"""Forecast the test window with every frozen foundation model (M4-T2, ADR-015).
+
+    UV_PROJECT_ENVIRONMENT=.venv-tsfm uv run --locked --no-default-groups --group tsfm \
+        python scripts/research/tsfm_test.py
+
+Only writes the forecast cache and prints no score: ``gridcast tsfm-test`` scores it.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from gridcast.backtest.freeze import TSFM_DIR, load_frozen
+from gridcast.backtest.runner import run_test
+from gridcast.config import Settings
+
+LAST_DAY = date(2026, 11, 27)  # the published window (rq2.json)
+
+
+def main() -> None:
+    data_dir = Settings().data_dir
+    for path in sorted(TSFM_DIR.glob("*.yaml")):
+        cache = data_dir / "gold" / "forecasts" / "test"
+        result, _ = run_test(
+            path.stem,
+            load_frozen(path.stem),
+            path,
+            data_dir=data_dir,
+            out_root=cache,
+            last_day=LAST_DAY,
+        )
+        print(path.stem, len(result.days), "days,", round(result.predict_seconds, 1), "s")
+
+
+if __name__ == "__main__":
+    main()

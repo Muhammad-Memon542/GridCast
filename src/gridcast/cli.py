@@ -71,6 +71,13 @@ def _parser() -> argparse.ArgumentParser:
         type=date.fromisoformat,
         help="last delivery day (default: latest with prices)",
     )
+    ts = sub.add_parser("tsfm-test", help="RQ2a/b: foundation models on the test window (M4)")
+    ts.add_argument("--last-day", type=date.fromisoformat, default=date(2026, 11, 27))
+    ts.add_argument(
+        "--validation",
+        action="store_true",
+        help="choose the blend weight on validation -> configs/ensemble_selected.yaml",
+    )
     live = sub.add_parser(
         "live", help="issue tomorrow's forecast with the frozen champion (M3-T10)"
     )
@@ -228,6 +235,14 @@ def _battery(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no
     return 0
 
 
+def _tsfm_test(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no cover
+    from gridcast.backtest.tsfm_report import build, choose_blend
+
+    data_dir = settings.data_dir
+    print(choose_blend(data_dir) if args.validation else build(data_dir, args.last_day))
+    return 0
+
+
 def _test_window(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no cover
     from gridcast.backtest.holdout_report import build
 
@@ -330,6 +345,7 @@ COMMANDS = {
     "live": _live,
     "scorecard": _scorecard,
     "test-window": _test_window,
+    "tsfm-test": _tsfm_test,
     "battery": _battery,
     "site-data": _site_data,
     "collect": _collect,

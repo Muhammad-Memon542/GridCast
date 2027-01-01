@@ -19,11 +19,13 @@ from gridcast.backtest.runner import FEATURE_TABLES, run_validation
 from gridcast.config import REPO_ROOT, Settings, load_yaml
 
 FROZEN_DIR = REPO_ROOT / "configs" / "frozen"
+TSFM_DIR = FROZEN_DIR / "tsfm"  # kept apart: the specialists' reports glob FROZEN_DIR (ADR-015)
+FOUNDATION_MODELS = ("chronos2",)
 FIXED_PARAMS = {"lear": "configs/models/lear.yaml", "sarimax": "configs/models/sarimax.yaml"}
 
 
 def frozen_path(model: str) -> Path:
-    return FROZEN_DIR / f"{model}.yaml"
+    return (TSFM_DIR if model in FOUNDATION_MODELS else FROZEN_DIR) / f"{model}.yaml"
 
 
 def fixed_params(model: str) -> dict[str, Any]:
