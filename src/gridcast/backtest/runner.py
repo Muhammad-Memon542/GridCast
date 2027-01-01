@@ -74,6 +74,10 @@ def _build(name: str, params: dict[str, dict[str, Any]]) -> Forecaster:
         from gridcast.models.lgbm import LGBMQuantile
 
         return LGBMQuantile(**params.get("lgbm", {}))
+    if name == "chronos2":
+        from gridcast.models.chronos2 import Chronos2
+
+        return Chronos2(**params.get("chronos2", {}))
     arch, _, seed = name.partition("_s")
     architectures = {"nhits": "NHITS", "patchtst": "PatchTST", "tft": "TFT"}
     if arch in architectures and seed.isdigit():
@@ -91,6 +95,7 @@ MODEL_NAMES = (
     "lear",
     "sarimax",
     "lgbm",
+    "chronos2",
     *[f"{a}_s{s}" for a in ("nhits", "patchtst", "tft") for s in (0, 1, 2)],
 )
 

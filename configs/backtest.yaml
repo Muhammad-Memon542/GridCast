@@ -18,6 +18,7 @@ models:                            # refit cadence per model
   lear: {refit_every_days: 1}
   sarimax: {refit_every_days: 1}
   lgbm: {refit_every_days: 7}
+  chronos2: {refit_every_days: 1}   # zero-shot: "refit" only refreshes the context
   nhits_s0: {refit_every_days: 7}
   nhits_s1: {refit_every_days: 7}
   nhits_s2: {refit_every_days: 7}

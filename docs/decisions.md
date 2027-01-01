@@ -120,6 +120,12 @@ Two logs live here:
 - Decision: keep the registered O3 computation and verdict unchanged; drop the "beats the operator" headline everywhere; lead with the like-for-like result (10–23% lower CRPS than LEAR, SARIMAX and persistence); report the published-price benchmark next to O3, labelled post hoc.
 - Consequences: `evaluate/o3.py` and `docs/results/rq2.{md,json}` carry the benchmark; report v3.1; pre-registration §12 records the change of interpretation.
 
+### ADR-015 — Zero-shot Chronos-2: configuration search fixed before the first score
+- Status: **Accepted** (executor, 2027-01-01; the owner approved starting M4 after G2)
+- Decision: `amazon/chronos-2` (Apache-2.0, 478 MB, weights pinned by revision in `models/chronos2.py`), used zero-shot. Chosen on the **validation window only** from eight variants: context {last 56 days, everything since 2025-05-03} x covariates {none, the ten builder features the neural tier uses} x {raw quantiles, rolling CQR}. The lowest validation CRPS is frozen in `configs/frozen/chronos2.yaml`, committed, and run once on the test window.
+- Why it is a fair zero-shot test: the weights were published on 2025-10-30, before the test window starts (2025-11-01), so they cannot contain test prices; that commit is pinned, and the file's hash has not changed since. Chronos-3 (December 2026) is excluded for the opposite reason: its training data may cover the test window. Its 21 native quantile levels are exactly ours, so no quantile is interpolated.
+- Scope: TimesFM-3 (non-commercial licence, 1.3 GB), Moirai 2.0 (needs PyTorch < 2.5) and TiRex follow separately; "best zero-shot TSFM" in RQ2a/RQ2b means the best of those actually run, and the report names them.
+
 ---
 
 ## Verification log

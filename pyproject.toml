@@ -51,6 +51,9 @@ figures = [
 neural = [
     "neuralforecast>=3.0",
 ]
+tsfm = [
+    "chronos-forecasting>=3.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
@@ -88,7 +91,7 @@ warn_unreachable = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["neuralforecast", "neuralforecast.*", "torch", "pyarrow", "pyarrow.*", "scipy", "scipy.*", "sklearn", "sklearn.*", "statsmodels.*", "ruptures", "arch", "arch.*"]   # no type information
+module = ["neuralforecast", "neuralforecast.*", "torch", "chronos", "pyarrow", "pyarrow.*", "scipy", "scipy.*", "sklearn", "sklearn.*", "statsmodels.*", "ruptures", "arch", "arch.*"]   # no type information
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
