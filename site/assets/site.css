@@ -191,8 +191,9 @@ h3 { margin: 0; letter-spacing: -0.015em; }
 @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
 
 /* -------------------------------------------------------------- findings */
-.findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.findings { columns: 2; column-gap: 16px; }
 .finding { background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: flex; flex-direction: column; }
+.findings > .finding { break-inside: avoid; margin-bottom: 16px; }
 .finding-tag { margin: 0 0 10px; font: 500 11.5px/1.4 var(--mono); color: var(--cyan-2); text-transform: uppercase; letter-spacing: .05em; }
 .finding h3 { font-size: 19px; line-height: 1.3; font-weight: 600; }
 .finding p:not([class]) { color: var(--muted); font-size: 14px; margin: 0; }
@@ -202,7 +203,8 @@ h3 { margin: 0; letter-spacing: -0.015em; }
 .bigstats { display: grid; gap: 14px; margin: 20px 0 18px; }
 .bigstat { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; }
 .bigstat-label { color: var(--muted); font-size: 13px; margin-top: 4px; }
-@media (max-width: 1060px) { .findings { grid-template-columns: 1fr; } }
+@media (max-width: 1060px) { .findings { columns: 1; } }
+@media (max-width: 480px) { .findings .finding .table .bar { display: none; } }
 
 .bars { list-style: none; margin: 16px 0 6px; padding: 0; display: grid; gap: 10px; }
 .bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }

@@ -93,6 +93,8 @@ Significance on 392 common days (daily losses).
 - **RQ2a, zero-shot beats simple baselines:** **supported**.
 - **RQ2b, tuned specialists beat zero-shot:** **not supported**. The difference is significant the other way.
 
+CRPS reduction against each specialist, with a 95% moving-block bootstrap interval (7-day blocks): `lear` 25.9% [18.9%, 32.1%]; `lgbm` 17.5% [7.6%, 26.5%]; `naive_d1` 36.3% [31.1%, 41.0%]; `naive_d7` 59.1% [52.9%, 64.2%]; `sarimax` 30.1% [24.7%, 34.9%].
+
 ## Blend (secondary)
 
 Quantile average of `lgbm` and `chronos2`, with weight 0.6 on the foundation model chosen on validation (`configs/ensemble_selected.yaml`). Two-sided DM p, unadjusted: blend vs lgbm: 1.2e-07, blend vs chronos2: 0.87.

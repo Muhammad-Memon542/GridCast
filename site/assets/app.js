@@ -402,12 +402,14 @@ function renderFindings(site) {
 
   const test = site.rq2_test && site.rq2_test.models ? site.rq2_test : null;
   const models = (test ? test.models : site.validation.models).map((m) => ({ ...m, model: m.model.replace("+cqr", "") }));
-  const best = Math.min(...models.map((m) => m.crps));
-  const worst = Math.max(...models.map((m) => m.crps));
+  // the headline numbers below compare the specialists only; the table also shows RQ2's other side
+  const shown = test && site.rq2_tsfm && site.rq2_tsfm.models ? [...models, ...site.rq2_tsfm.models] : models;
+  const best = Math.min(...shown.map((m) => m.crps));
+  const worst = Math.max(...shown.map((m) => m.crps));
   const t = $("fi-val");
   t.innerHTML = "<thead><tr><th>Model</th><th>CRPS</th><th>MAE</th><th title=\"Share of prices inside the 90% interval\">Cov.</th><th title=\"Mean width of the 90% interval, $/MWh\">Width</th></tr></thead>";
   const tb = t.createTBody();
-  for (const m of [...models].sort((a, b) => a.crps - b.crps)) {
+  for (const m of [...shown].sort((a, b) => a.crps - b.crps)) {
     const r = tb.insertRow();
     if (m.crps === best) r.className = "best";
     r.insertCell().textContent = m.label;
@@ -423,6 +425,13 @@ function renderFindings(site) {
     r.insertCell().textContent = m.width_90.toFixed(1);
   }
   const by = Object.fromEntries(models.map((m) => [m.model, m.crps]));
+  if (shown.length > models.length) {
+    const [ts, mix] = site.rq2_tsfm.models;
+    set("fi-ts-gain", pct(1 - ts.crps / by[site.rq2_tsfm.specialist], 0));
+    set("fi-ts-p", site.rq2_tsfm.versus[site.rq2_tsfm.specialist].holm_p.toFixed(4));
+    set("fi-ts-cov", pct(ts.coverage_90, 0));
+    set("fi-ts-blend", pct(mix.coverage_90, 0));
+  }
   const gains = ["sarimax", "lear", "naive_d1"].filter((k) => by[k]).map((k) => 1 - by.lgbm / by[k]);
   if (test) {
     const w = test.window;
@@ -464,7 +473,7 @@ function bibtex() {
   title       = {Probabilistic Forecasting of Ontario Day-Ahead Electricity Prices after Market Renewal: A Pre-registered Study},
   institution = {Department of Statistical Sciences, University of Toronto},
   type        = {Technical report},
-  number      = {Version 3.1},
+  number      = {Version 4.0},
   year        = {2026},
   month       = dec,
   url         = {https://gridcast.muhammadmemon.ca/report/GridCast_Technical_Report.pdf}

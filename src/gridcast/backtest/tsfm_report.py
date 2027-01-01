@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import yaml
 from scipy.stats import spearmanr
@@ -102,6 +103,17 @@ def choose_blend(data_dir: Path) -> Path:
     }
     ENSEMBLE.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
     return ENSEMBLE
+
+
+def crps_reduction(ours: pd.Series, theirs: pd.Series, reps: int = 10_000) -> dict[str, Any]:
+    """Relative CRPS reduction with a 95% moving-block bootstrap interval (7-day blocks)."""
+    a, b = ours.to_numpy(dtype="float64"), theirs.to_numpy(dtype="float64")
+    n, block = a.size, 7
+    starts = np.random.default_rng(0).integers(0, n - block + 1, (reps, n // block + 1))
+    idx = (starts[:, :, None] + np.arange(block)).reshape(reps, -1)[:, :n]
+    draws = 1 - a[idx].mean(axis=1) / b[idx].mean(axis=1)
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    return {"reduction": float(1 - a.mean() / b.mean()), "ci95": [float(lo), float(hi)]}
 
 
 def registered_tests(losses: dict[str, pd.DataFrame], tsfm: str, specialist: str) -> dict[str, Any]:
@@ -206,6 +218,7 @@ def build(data_dir: Path, last_day: date, out: Path = Path("docs/results/rq2_tsf
         "window": {"start": str(start), "end": str(last_day), "days": len(daily)},
         "models": {m: s.as_dict() for m, s in scores.items()},
         "registered": tests,
+        "crps_reduction": {m: crps_reduction(daily[tsfm], daily[m]) for m in specialists},
         "blend": {**chosen, "p_two_sided": pairs},
         "monthly_crps": daily.groupby(month).mean().round(3).to_dict("index"),
         "cold_snap_crps": daily.loc[snap].mean().round(2).to_dict(),
@@ -263,6 +276,14 @@ def _lines(r: dict[str, Any]) -> list[str]:
         f"- **RQ2a, zero-shot beats simple baselines:** {say[t['rq2a_supported']]}.",
         f"- **RQ2b, tuned specialists beat zero-shot:** {say[t['rq2b_supported']]}."
         + (" The difference is significant the other way." if t["tsfm_beats_specialist"] else ""),
+        "",
+        "CRPS reduction against each specialist, with a 95% moving-block bootstrap interval"
+        " (7-day blocks): "
+        + "; ".join(
+            f"`{m}` {c['reduction']:.1%} [{c['ci95'][0]:.1%}, {c['ci95'][1]:.1%}]"
+            for m, c in r["crps_reduction"].items()
+        )
+        + ".",
         "",
         "## Blend (secondary)",
         "",

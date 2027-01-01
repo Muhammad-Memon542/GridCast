@@ -159,7 +159,7 @@
     <header class="section-head">
       <p class="eyebrow">03 · Findings</p>
       <h2 id="fi-title">What the study has found so far.</h2>
-      <p class="section-sub">Pre-registered results, reported whether or not they support the hypothesis. The test year was scored once, with every model frozen six weeks before.</p>
+      <p class="section-sub">Pre-registered results, reported whether or not they support the hypothesis. Every model was frozen in the public repository before it was scored on the test year.</p>
     </header>
 
     <div class="findings">
@@ -172,10 +172,11 @@
 
       <article class="finding">
         <p class="finding-tag">RQ2 · Test year · Which model forecasts best?</p>
-        <h3>Gradient-boosted quantiles with conformal calibration beat every benchmark out of sample.</h3>
+        <h3>Our tuned model beat every standard benchmark. A pretrained foundation model beat ours.</h3>
         <div class="table-scroll"><table class="table" id="fi-val"></table></div>
         <p class="mini-note">Cov.: share of prices inside the 90% interval. Width: its mean width, $/MWh.</p>
-        <p><span id="fi-window">392 days, November 2025 to November 2026</span>, including a winter cold snap. LightGBM is the only model in the 90% confidence set and every gap is significant after Holm correction. Its median is no better than LEAR's: the gain is sharper intervals at the same coverage. During the January cold snap, yesterday's price beat every model.</p>
+        <p><span id="fi-window">392 days, November 2025 to November 2026</span>, including a winter cold snap. LightGBM, the live model, beats LEAR, SARIMAX and both naive prices, and every gap is significant after Holm correction.</p>
+        <p id="fi-tsfm">We predicted it would also beat Chronos-2, a time-series foundation model used zero-shot: no training on Ontario prices, and weights released before the test year began. It did not. Chronos-2's error was <span id="fi-ts-gain">18%</span> lower (p = <span id="fi-ts-p">0.0004</span>), most of all in the January cold snap. Its 90% intervals run slightly narrow (<span id="fi-ts-cov">87%</span> coverage); the blend, 60% Chronos-2 and 40% LightGBM, covers <span id="fi-ts-blend">92%</span> at the same error.</p>
         <p>The grid operator's pre-dispatch prices are a reference, not a rival: they are advisory projections for real-time operations, issued about 11 hours later. Against real-time prices GridCast's median was closer on average (<span id="fi-o3-us">$29.2</span> against <span id="fi-o3-op">$36.3</span>/MWh), but simply reusing the published day-ahead price was closer still (<span id="fi-o3-da">$26.7</span>).</p>
       </article>
 
@@ -212,7 +213,7 @@
     <div class="report-copy">
       <p class="eyebrow">04 · Technical report</p>
       <h2 id="re-title">Probabilistic Forecasting of Ontario Day-Ahead Electricity Prices after Market Renewal: A Pre-registered Study</h2>
-      <p class="report-meta mono">Version 3.1 · 1 January 2027 · 21 pages · Muhammad Memon, University of Toronto</p>
+      <p class="report-meta mono">Version 4.0 · 1 January 2027 · 26 pages · Muhammad Memon, University of Toronto</p>
       <p>The full study: the market and its data, the pre-registered design, the models and conformal calibration, the structural-break analysis, a 392-day pre-registered test year, live results, and an honest list of limitations. Every number comes from a results file in the repository.</p>
       <ol class="toc">
         <li>Introduction</li><li>Related work</li><li>Market and data</li><li>Study design</li><li>Methods</li>
@@ -262,7 +263,7 @@
       <a class="btn" href="https://github.com/Muhammad-Memon542/GridCast/blob/main/PREREGISTRATION.md">Read the pre-registration</a>
     </div>
 
-    <p class="stack mono">Python · LightGBM · Optuna · statsmodels · scikit-learn · pandas · Pandera · DuckDB · Parquet · Azure · GitHub Actions · Cloudflare · three.js</p>
+    <p class="stack mono">Python · LightGBM · Chronos-2 · PyTorch · Optuna · HiGHS · statsmodels · scikit-learn · pandas · Pandera · DuckDB · Parquet · Azure · GitHub Actions · Cloudflare · three.js</p>
   </div>
 </section>
 

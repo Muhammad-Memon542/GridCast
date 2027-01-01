@@ -1,6 +1,6 @@
 {
- "generated_at_utc": "2027-01-01T08:26:11+00:00",
- "code_git_sha": "bd7a28a",
+ "generated_at_utc": "2027-01-01T08:52:30+00:00",
+ "code_git_sha": "b0d244b",
  "project": {
   "issue_time_local": "09:00",
   "quantiles": [
@@ -511,52 +511,52 @@
    {
     "model": "lgbm+cqr",
     "label": "LightGBM + CQR",
-    "crps": 5.7482,
-    "mae": 16.1817,
-    "rmae": 0.5484,
-    "coverage_80": 0.8034,
-    "coverage_90": 0.9005,
-    "width_90": 63.2391
+    "crps": 5.74817,
+    "mae": 16.18174,
+    "rmae": 0.54839,
+    "coverage_80": 0.80336,
+    "coverage_90": 0.90051,
+    "width_90": 63.23909
    },
    {
     "model": "lear",
     "label": "LEAR",
     "crps": 6.4016,
-    "mae": 16.577,
-    "rmae": 0.5618,
-    "coverage_80": 0.7945,
-    "coverage_90": 0.8883,
-    "width_90": 80.9317
+    "mae": 16.57695,
+    "rmae": 0.56179,
+    "coverage_80": 0.79454,
+    "coverage_90": 0.88829,
+    "width_90": 80.93174
    },
    {
     "model": "sarimax",
     "label": "SARIMAX",
     "crps": 6.7788,
-    "mae": 17.7602,
-    "rmae": 0.6019,
-    "coverage_80": 0.7912,
-    "coverage_90": 0.8855,
+    "mae": 17.76018,
+    "rmae": 0.60189,
+    "coverage_80": 0.79124,
+    "coverage_90": 0.88552,
     "width_90": 85.7444
    },
    {
     "model": "naive_d1",
     "label": "Yesterday's price",
-    "crps": 7.4384,
-    "mae": 19.3908,
-    "rmae": 0.6571,
-    "coverage_80": 0.7932,
-    "coverage_90": 0.8867,
-    "width_90": 96.8125
+    "crps": 7.43838,
+    "mae": 19.39078,
+    "rmae": 0.65715,
+    "coverage_80": 0.79315,
+    "coverage_90": 0.88669,
+    "width_90": 96.81252
    },
    {
     "model": "naive_d7",
     "label": "Last week's price",
-    "crps": 11.5975,
-    "mae": 29.466,
-    "rmae": 0.9986,
-    "coverage_80": 0.7761,
-    "coverage_90": 0.8795,
-    "width_90": 145.3707
+    "crps": 11.59754,
+    "mae": 29.46597,
+    "rmae": 0.99859,
+    "coverage_80": 0.77615,
+    "coverage_90": 0.87946,
+    "width_90": 145.37065
    }
   ],
   "o3": {
@@ -2956,6 +2956,65 @@
    }
   }
  },
+ "rq2_tsfm": {
+  "models": [
+   {
+    "model": "chronos2",
+    "label": "Chronos-2, zero-shot",
+    "crps": 4.74094,
+    "mae": 13.64598,
+    "rmae": 0.46246,
+    "coverage_80": 0.76881,
+    "coverage_90": 0.87426,
+    "width_90": 54.00018
+   },
+   {
+    "model": "blend",
+    "label": "Blend of the two",
+    "crps": 4.76161,
+    "mae": 13.71459,
+    "rmae": 0.46478,
+    "coverage_80": 0.8193,
+    "coverage_90": 0.92145,
+    "width_90": 57.69574
+   }
+  ],
+  "specialist": "lgbm",
+  "versus": {
+   "naive_d7": {
+    "dm": -10.118688,
+    "holm_p": 0.0,
+    "days_better": 0.938776
+   },
+   "sarimax": {
+    "dm": -8.480667,
+    "holm_p": 0.0,
+    "days_better": 0.826531
+   },
+   "lgbm": {
+    "dm": -3.518487,
+    "holm_p": 0.000434,
+    "days_better": 0.668367
+   }
+  },
+  "rq2a_supported": true,
+  "rq2b_supported": false,
+  "tsfm_beats_specialist": true,
+  "blend_weight": 0.6,
+  "blend_p": {
+   "blend vs lgbm": 1.241929150630483e-07,
+   "blend vs chronos2": 0.8745319130897691
+  },
+  "cold_snap_crps": {
+   "lear": 71.55,
+   "lgbm": 80.27,
+   "naive_d1": 43.59,
+   "naive_d7": 120.59,
+   "sarimax": 61.42,
+   "chronos2": 42.21,
+   "blend": 51.83
+  }
+ },
  "rq4": {
   "window": {
    "start": "2025-11-01",
@@ -3039,8 +3098,8 @@
  },
  "status": {
   "rq1": "Verdict: no break in price level (p = 0.47), but volatility shifted more than at any of 48 placebo dates (p = 0.020). Hypothesis (level and volatility) not supported",
-  "rq2": "Specialists scored on the test year (392 days); foundation-model comparison follows in M4",
-  "rq3": "Not started; needs the foundation models (M4)",
+  "rq2": "Zero-shot Chronos-2 beats the tuned specialists on the test year; further foundation models and fine-tuning follow",
+  "rq3": "Not started; follows the foundation models (M4)",
   "rq4": "Complete on the test year (docs/results/rq4.md)"
  }
 }

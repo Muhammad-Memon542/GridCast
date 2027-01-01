@@ -26,7 +26,7 @@ LABELS = {
     "naive_d1": "Yesterday's price",
     "naive_d7": "Last week's price",
 }
-FOUNDATION_LABELS = {"chronos2": "Chronos-2, zero-shot", "blend": "LightGBM + Chronos-2 blend"}
+FOUNDATION_LABELS = {"chronos2": "Chronos-2, zero-shot", "blend": "Blend of the two"}
 
 
 def _git(*args: str) -> str:
@@ -118,7 +118,7 @@ def rq2_test() -> dict[str, Any]:
             {
                 "model": label,
                 "label": LABELS.get(base, base),
-                **{k: round(float(sc[k]), 4) for k in keys},
+                **{k: round(float(sc[k]), 5) for k in keys},
             }
         )
     o3 = {
@@ -152,7 +152,7 @@ def rq2_tsfm() -> dict[str, Any]:
         {
             "model": name,
             "label": FOUNDATION_LABELS[name],
-            **{k: round(float(data["models"][name][k]), 4) for k in keys},
+            **{k: round(float(data["models"][name][k]), 5) for k in keys},
         }
         for name in (test["tsfm"], "blend")
     ]
@@ -219,10 +219,15 @@ def status(rq1_result: dict[str, Any], rq2_result: dict[str, Any]) -> dict[str, 
             f"Specialists scored on the test year ({rq2_result['window']['days']} days);"
             " foundation-model comparison follows in M4"
         )
+    if rq2_tsfm():
+        rq2_text = (
+            "Zero-shot Chronos-2 beats the tuned specialists on the test year; further"
+            " foundation models and fine-tuning follow"
+        )
     return {
         "rq1": rq1_text,
         "rq2": rq2_text,
-        "rq3": "Not started; needs the foundation models (M4)",
+        "rq3": "Not started; follows the foundation models (M4)",
         "rq4": "Complete on the test year (docs/results/rq4.md)",
     }
 

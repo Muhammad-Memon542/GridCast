@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from gridcast.backtest.freeze import FROZEN_DIR, TSFM_DIR, frozen_path
-from gridcast.backtest.tsfm_report import _lines, blend, registered_tests
+from gridcast.backtest.tsfm_report import _lines, blend, crps_reduction, registered_tests
 
 DAYS = [date(2026, 1, 1) + timedelta(days=i) for i in range(200)]
 
@@ -41,6 +41,12 @@ def test_a_tie_supports_neither_direction() -> None:
     r = registered_tests(losses, "chronos2", "lgbm")
     verdicts = [r["rq2a_supported"], r["rq2b_supported"], r["tsfm_beats_specialist"]]
     assert not any(verdicts)
+
+
+def test_crps_reduction_interval_brackets_the_estimate() -> None:
+    r = crps_reduction(_losses(4.5, 0).crps, _losses(6.0, 1).crps, reps=500)
+    assert r["reduction"] == pytest.approx(0.25, abs=0.02)
+    assert r["ci95"][0] < r["reduction"] < r["ci95"][1]
 
 
 def test_blend_averages_matching_quantiles() -> None:
@@ -76,6 +82,7 @@ def test_report_text_states_both_verdicts() -> None:
             "tsfm_weight": 0.6,
             "p_two_sided": {"blend vs lgbm": 0.01},
         },
+        "crps_reduction": {"lgbm": crps_reduction(losses["chronos2"].crps, losses["lgbm"].crps)},
         "monthly_crps": {"2026-01": means},
         "cold_snap_crps": means,
         "without_cold_snap": {"crps": means, "p_tsfm_vs_specialist": 0.2},

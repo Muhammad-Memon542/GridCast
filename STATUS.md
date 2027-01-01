@@ -1,36 +1,32 @@
-# Status — 2026-12-08
+# Status — 2027-01-01
 
-Milestone: **G1 approved 2026-11-26; specialist test year scored (RQ2, tiers 0-2)**; live system public since 2026-10-18 | Overall: **Green** for quality, **Amber** for schedule (G4 mid-December no longer realistic; M4/M5 on hold at the owner's request)
+Milestone: **G2 approved 2027-01-01; M5 (battery, RQ4) scored on the test year; M4 (foundation models) under way** | Overall: **Green** for quality, **Amber** for schedule
 
 **Live system (ADR-013)**
 - https://gridcast.muhammadmemon.ca, plus the append-only log in `Muhammad-Memon542/GridCast-forecasts`
-- 40 consecutive daily forecasts (2026-10-19 → 2026-11-27): all published before 10:00 EPT on D−1 and scored at 14:20 the same day
-- Live: CRPS 3.54, MAE $10.39/MWh, 90% coverage 0.89, 80% coverage 0.78 (validation: 3.82 / 10.64 / 0.898 / ~0.80). Worst day 2026-11-03 (CRPS 8.3), best 2026-11-22 (1.5)
-- DST change 2026-11-01 handled in production (V-02 confirmed live)
-- Server (Azure VM): up 41 days, disk 10%, collector 41 gap-free days
+- 75 consecutive daily forecasts (2026-10-19 → 2027-01-01), all published before the 10:00 EPT bid deadline and scored the same afternoon
+- Live: CRPS 2.95, 90% coverage 0.913 (validation: 3.82 / 0.898)
+- Server (Azure VM): collector 77 gap-free days. It runs code from November (`7d82d9f`); the later scorecard upgrade is optional
 
-**Done since 2026-11-26**
-- G1 approved; RQ1 verdict after G1 (`docs/results/rq1.md`)
-- Test-window backtests of the five frozen models, 2025-11-01 → 2026-11-27 (392 days), run 2026-11-26 to 2026-11-30: `docs/results/rq2.md`. LightGBM + CQR CRPS 5.75 (LEAR 6.40, SARIMAX 6.78, naive d−1 7.44); only model in the 90% MCS; O3 supported for DA and RT OZP
-- Independent re-score (`scripts/figures/test_window_verify.py`) reproduces every point estimate; adds GW, per-hour DM, Newey–West robustness and bootstrap skill intervals
-- Technical report v3 with the test year; project site updated
-
-**Done 2026-10-17 to 2026-11-26**
-- Project site, forecast log and daily scorecard (ADR-013); afternoon scorecard timer at 14:20 Toronto
-- [M1-T5] Grid Status pre-dispatch vintages, 2025-05-01 → (370,368 rows, 74% of the November quota); identical to IESO files on all 48,840 overlapping vintages; available 6 min after publish (V-17)
-- Silver rebuilt with the server's data to 2026-11-26; `docs/results/dq_report.md` regenerated
-- `docs/gates/G1.md` final
+**Done on 2027-01-01**
+- Operator comparison reworded everywhere (ADR-014): pre-dispatch prices are advisory and come after the day-ahead price is public. The headline is now the 10–23% gain over standard benchmarks
+- G2 approved (`docs/gates/G2.md`)
+- [M5] Battery study: registration details fixed before any revenue was computed, strategy chosen on validation, test year run once (`docs/results/rq4.md`)
+- [M4-T1/T2] Zero-shot Chronos-2: search and test rules fixed in ADR-015, frozen on validation, scored on the test year (`docs/results/rq2_tsfm.md`): **CRPS 4.74 against LightGBM's 5.75**, so RQ2a is supported and RQ2b is not. Leak check and independent re-score pass
+- Technical report v4.0 (26 pages), site and README updated with RQ4 and the foundation model
+- Backtest fix: a resumed run keeps the weekly refit calendar. Published results were not affected
 
 **Running**
-- [M3-T7] Neural validation search, resumed 2026-11-26 on AC power: done N-HiTS ×3 (best CRPS 5.55), PatchTST (4.87); next TFT, then seeds 1–2 for the best of each. Grid and selection rule fixed on 2026-10-17
+- [M3-T7] Neural validation search, on AC power only, saving after every forecast day: N-HiTS ×3 (best CRPS 5.55) and PatchTST (4.87) done; TFT next, then two more seeds of the best of each
 
 **Next**
+- M4: TiRex, TimesFM 2.5 and Moirai 2.0 zero-shot; fine-tuned Chronos-2 (RQ2c); learning curves (RQ3)
 - Neural tier: freeze from the validation search, then its test run
-- Extend the test window as new days arrive (the split is open-ended; rerun `gridcast test-window` with the same frozen configs)
+- Still open from the plan: the M2-T1 EDA notebook and the epftoolbox DNN
 
-**Blocked / needs owner**
-- M4 (foundation models: RQ2 TSFM side, RQ3) and M5 (battery: RQ4): on hold until the owner says go
+**Needs the owner**
+- Whether the live model should change after the foundation-model results (ADR-015, rule 5). Suggested: run Chronos-2 and the blend beside LightGBM first. The server has 1 GB of RAM and the weights are 478 MB, so where to run them needs checking
 
 **Risks**
-- R6 (Grid Status quota): no further pulls planned
-- Schedule: G2 can follow quickly after G1; G3/G4 depend on when M4/M5 start
+- Memory on the 8 GB Mac: run one heavy job at a time
+- One test winter: the January 2026 cold snap dominates every model's error

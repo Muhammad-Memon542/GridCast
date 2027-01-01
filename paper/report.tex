@@ -23,16 +23,16 @@
 \author{Muhammad Memon\\[2pt]
 \small Department of Statistical Sciences, University of Toronto\\
 \small \href{mailto:muhammadmemon542@gmail.com}{muhammadmemon542@gmail.com}}
-\date{\small Technical report, version 3.1 \quad$\cdot$\quad 1 January 2027\\[2pt]
-Includes the pre-registered test window for the five frozen specialist models.}
+\date{\small Technical report, version 4.0 \quad$\cdot$\quad 1 January 2027\\[2pt]
+Adds a zero-shot foundation model (RQ2) and the battery study (RQ4) on the pre-registered test window.}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-\noindent On 1 May 2025 Ontario replaced its uniform real-time electricity price with a day-ahead market and locational pricing. We study price forecasting in the redesigned market under a pre-registered design: research questions, data splits, metrics and decision rules were fixed and hashed before any model was fitted, and model configurations were frozen before the test window was opened. This report covers two of four registered questions. First, a structural-break analysis calibrated against 48 placebo dates in the old market finds that the redesign did not shift the price level by more than ordinary year-to-year variation (calibrated $p = 0.47$), but coincided with an increase in within-day volatility larger than at every placebo date ($p = 0.020$); the registered joint hypothesis is not supported. Second, we forecast the next day's 24 hourly day-ahead zonal prices as 21 quantiles, using LightGBM quantile regression calibrated by rolling conformalized quantile regression (CQR). On the pre-registered test window, 392 days from November 2025 to November 2026 that include a winter cold snap, it attains a CRPS of \$5.75/MWh, 10\% below LEAR, 15\% below SARIMAX and 23\% below the previous-day price. All differences are significant after Holm correction under both Diebold--Mariano and Giacomini--White tests, and LightGBM is the only member of the 90\% model confidence set. Its 90\% intervals cover 90.1\% of prices while being 22--35\% narrower than the benchmarks'. Its median is no more accurate than LEAR's (MAE \$16.18 against \$16.58, $p = 0.39$), so the gain lies in the distribution rather than the point forecast. Over 52 consecutive live forecasts published before the 10:00 bid deadline, the out-of-sample CRPS is \$3.39/MWh and the 90\% intervals cover 89.5\% of prices. Price spikes remain the main weakness.
+\noindent On 1 May 2025 Ontario replaced its uniform real-time electricity price with a day-ahead market and locational pricing. We study price forecasting in the redesigned market under a pre-registered design: research questions, data splits, metrics and decision rules were fixed and hashed before any model was fitted, and model configurations were frozen before the test window was opened. This report covers three of four registered questions. First, a structural-break analysis calibrated against 48 placebo dates in the old market finds that the redesign did not shift the price level by more than ordinary year-to-year variation (calibrated $p = 0.47$), but coincided with an increase in within-day volatility larger than at every placebo date ($p = 0.020$); the registered joint hypothesis is not supported. Second, we forecast the next day's 24 hourly day-ahead zonal prices as 21 quantiles, using LightGBM quantile regression calibrated by rolling conformalized quantile regression (CQR). On the pre-registered test window, 392 days from November 2025 to November 2026 that include a winter cold snap, it attains a CRPS of \$5.75/MWh, 10\% below LEAR, 15\% below SARIMAX and 23\% below the previous-day price. All differences are significant after Holm correction under both Diebold--Mariano and Giacomini--White tests, and LightGBM is the only one of these models in the 90\% model confidence set. Its 90\% intervals cover 90.1\% of prices while being 22--35\% narrower than the benchmarks'. Its median is no more accurate than LEAR's (MAE \$16.18 against \$16.58, $p = 0.39$), so the gain lies in the distribution rather than the point forecast. Contrary to our registered hypothesis, however, a pretrained foundation model used zero-shot, Chronos-2, beats the tuned specialist on the same window: its CRPS is \$4.74, 17.5\% lower (95\% interval 7.6\% to 26.5\%; $p = 0.0004$), and 11\% lower without the cold snap. Third, a simulated 100\,MW / 400\,MWh battery scheduled on the LightGBM forecasts earns 73\% of perfect-foresight revenue with the strategy chosen on validation, significantly more than a median plan or a rule of thumb, but 88\% of that gain comes from planning two days ahead and only 12\% from the forecast distribution. Over 52 consecutive live forecasts published before the 10:00 bid deadline, LightGBM's CRPS is \$3.39/MWh and its 90\% intervals cover 89.5\% of prices. Price spikes remain the main weakness of every model.
 
-\medskip\noindent\textbf{Keywords:} electricity price forecasting; probabilistic forecasting; conformal prediction; quantile regression; structural change; pre-registration.
+\medskip\noindent\textbf{Keywords:} electricity price forecasting; probabilistic forecasting; conformal prediction; time-series foundation models; battery storage; structural change; pre-registration.
 \end{abstract}
 
 \section{Introduction}
@@ -49,11 +49,13 @@ GridCast asks four pre-registered questions about the redesigned market:
 \item[RQ3] After a redesign, which approach recovers baseline accuracy with the least new data?
 \item[RQ4] Does better uncertainty quantification earn a battery more revenue?
 \end{description}
-This report presents RQ1 in full and the specialist-model part of RQ2: five frozen models on the pre-registered test window, together with validation and live results. Zero-shot foundation models (the rest of RQ2), RQ3 and RQ4 will follow. Its contributions are:
+This report presents RQ1 and RQ4 in full and most of RQ2: five frozen specialist models and one zero-shot foundation model on the pre-registered test window, together with validation and live results. Further foundation models, fine-tuning and RQ3 will follow. Its contributions are:
 \begin{enumerate}
 \item A point-in-time data pipeline that records when each market report became public, with automated tests that no feature uses information published after the forecast's issue time (Section~\ref{sec:data}).
 \item A placebo-calibrated test of the redesign's effect. The originally registered rule declared a break at one in five old-market dates where nothing changed; calibrating each statistic against 48 placebo dates separates the redesign from ordinary drift (Sections~\ref{sec:rq1-methods} and \ref{sec:rq1-results}).
 \item A calibrated probabilistic forecaster for the new day-ahead price, compared with standard benchmarks on a 392-day pre-registered test window under multiple-comparison control (Section~\ref{sec:test-results}), and run live with an append-only public record (Section~\ref{sec:live-results}).
+\item Evidence that a pretrained model with no training on the target market can beat a tuned specialist there, on a window that starts after its weights were published (Section~\ref{sec:tsfm-results}).
+\item A battery simulation that separates what a longer horizon, a better forecast and a full forecast distribution are each worth (Section~\ref{sec:battery-results}).
 \end{enumerate}
 
 Section~\ref{sec:related} reviews related work. Section~\ref{sec:data} describes the market and the data, Section~\ref{sec:design} the study design and Section~\ref{sec:methods} the methods. Section~\ref{sec:results} reports results, Section~\ref{sec:discussion} discusses them and Section~\ref{sec:limitations} lists limitations. Appendices give configurations and supplementary tables.
@@ -66,6 +68,8 @@ Section~\ref{sec:related} reviews related work. Section~\ref{sec:data} describes
 \paragraph{Quantile regression and gradient boosting.} Linear quantile regression goes back to \citet{koenker1978}. Gradient-boosted trees trained with the pinball loss \citep{ke2017} give flexible and fast quantile models, but no coverage guarantee, and separately fitted quantiles can cross.
 
 \paragraph{Conformal prediction.} Conformal methods turn any predictor into prediction sets with finite-sample coverage under exchangeability \citep{vovk2005}. Conformalized quantile regression (CQR) widens or narrows a pair of quantile estimates by a calibrated margin \citep{romano2019}. Time series break exchangeability, which has motivated weighted and adaptive variants \citep{gibbs2021,xu2021,zaffran2022,barber2023} and theory that bounds the loss of coverage under temporal dependence \citep{barber2026}. \citet{kath2021} apply conformal intervals to day-ahead and intraday power prices.
+
+\paragraph{Foundation models.} Pretrained time-series models promise forecasts without training on the target series. Chronos-2 \citep{ansari2025} accepts past and known future covariates, which day-ahead price forecasting needs. We know of no earlier out-of-sample test of such a model on the post-2025 Ontario market.
 
 \paragraph{Structural change.} The Chow test checks a known break date \citep{chow1960}; \citet{bai1998} treat multiple unknown breaks, and PELT detects change points in linear time \citep{killick2012}. With dependent, drifting series, nominal $p$-values at a single candidate date can be badly miscalibrated, which motivates the placebo approach used here.
 
@@ -132,7 +136,7 @@ Intertie totals & 2019-01-01 05:00 & 2026-11-26 04:00 & \num{69264} & 0 \\
 
 \subsection{Pre-registration}
 
-The pre-registration was committed on 15 October 2026, before any model was fitted, and tagged \texttt{prereg-v1.0}; the commit hash and the file's SHA-256 hash are published in the repository. It fixes the research questions, hypotheses and decision rules, the issue time, the quantile levels, the data splits, the metrics and the statistical procedures. Later changes are allowed only as dated amendments committed before the test window is touched, or as deviations reported alongside the results. There are two substantive amendments: the placebo calibration of RQ1 (Section~\ref{sec:rq1-methods}), and a disclosure that data-quality checks exposed summary statistics and a few dozen individual test-window values, although no model was fitted, tuned or scored on them. A code-level seal blocks scoring on the test window until the configurations are frozen and approved. The timeline is in the public git history: the five model configurations were frozen on 17 October 2026 (commit \texttt{954a138}); the data-foundation gate that opens the seal was approved on 26 November (\texttt{94916e0}); and every test-window forecast was generated afterwards, between 26 and 30 November, from those frozen files. The test window was scored once.
+The pre-registration was committed on 15 October 2026, before any model was fitted, and tagged \texttt{prereg-v1.0}; the commit hash and the file's SHA-256 hash are published in the repository. It fixes the research questions, hypotheses and decision rules, the issue time, the quantile levels, the data splits, the metrics and the statistical procedures. Later changes are allowed only as dated amendments committed before the test window is touched, or as deviations reported alongside the results. There are two substantive amendments: the placebo calibration of RQ1 (Section~\ref{sec:rq1-methods}), and a disclosure that data-quality checks exposed summary statistics and a few dozen individual test-window values, although no model was fitted, tuned or scored on them. A code-level seal blocks scoring on the test window until the configurations are frozen and approved. The timeline is in the public git history: the five model configurations were frozen on 17 October 2026 (commit \texttt{954a138}); the data-foundation gate that opens the seal was approved on 26 November (\texttt{94916e0}); and every test-window forecast was generated afterwards, between 26 and 30 November, from those frozen files. Each specialist was scored once. The foundation model and the battery study were added on 1 January 2027 under the same rule: configuration chosen on validation, rules written down and committed, then one run on the test window.
 
 \subsection{Splits}
 
@@ -208,6 +212,10 @@ with the median and median absolute deviation (MAD) estimated on each training w
 
 The naive, LEAR and SARIMAX models produce a median, and their quantiles come from their own out-of-sample residuals over the previous 56 days. All quantiles are clipped to the settlement bounds of $-\$100$ and \$2{,}000/MWh.
 
+\paragraph{Zero-shot foundation model.} For the foundation-model side of RQ2 we use Chronos-2 \citep{ansari2025}, a transformer pretrained on a large collection of time series, \emph{zero-shot}: nothing is trained or tuned on Ontario prices. Each morning it reads the published day-ahead prices since May 2025 (at most the latest \num{8192} hours, the model's limit), together with ten covariates (temperature, wind speed, solar radiation, cloud cover, lagged demand, lagged real-time price, nuclear capability, hour, weekday and holiday) for past and target hours, all known at issue time, and returns the 24 hours of $D$ at the same 21 quantile levels, which are native to the model. The weights were published on 30 October 2025, two days before the test window starts, and we pin that version, so they cannot have seen test prices. For the same reason we exclude newer models, such as Chronos-3, whose training data may cover the window.
+
+Only how the model is used was chosen, on validation, from eight variants: context of 56 days or the full history, with or without covariates, and raw or CQR-calibrated quantiles. The lowest validation CRPS belonged to the full history with covariates and raw quantiles (\$3.71, against \$3.94 without covariates and \$3.82 for LightGBM). The choice and the test rules were committed before the window was opened for this model. As a secondary analysis we also score a \emph{blend}, the level-by-level average of the LightGBM and Chronos-2 quantiles \citep{lichtendahl2013}, with a weight of 0.6 on Chronos-2 chosen the same way.
+
 \subsection{Conformal calibration}
 
 LightGBM's raw quantiles are calibrated by rolling CQR \citep{romano2019}. For each symmetric pair $(\tau, 1-\tau)$ with $\tau < 0.5$ and nominal miscoverage $\alpha = 2\tau$, the conformity score of a past forecast with outcome $y$ is
@@ -227,6 +235,24 @@ The primary metric is the continuous ranked probability score (CRPS), approximat
 The average approximates $\int_0^1 \rho_\tau\,d\tau$, which is half the CRPS in its integral form; all CRPS values in this report use the average without the factor of two. Secondary metrics are the mean absolute error (MAE) and root mean squared error (RMSE) of the median, the MAE relative to naive $D-7$ (rMAE), the empirical coverage and mean width of the central 80\% and 90\% intervals, and accuracy on price spikes, defined as hours above the 95th percentile of the validation window.
 
 Models are compared on daily losses (the mean CRPS over a day's 24 hours, or the daily mean absolute error) with the multivariate Diebold--Mariano test \citep{diebold1995}, Holm-corrected within each table \citep{holm1979}, and with the 90\% model confidence set \citep{hansen2011}, computed with a stationary bootstrap \citep{politis1994} with mean block length 7 days and \num{10000} replications. As pre-registered, the Diebold--Mariano statistic treats day-ahead forecasts as one step ahead and uses no autocorrelation correction, as in \citet{lago2021}; on the test window we also report the Giacomini--White test of conditional predictive ability \citep{giacomini2006}, per-hour Diebold--Mariano tests and, as a robustness check that is not registered, Diebold--Mariano statistics with a Newey--West variance (6 lags). Confidence intervals for relative skill and coverage come from a moving-block bootstrap over days with 7-day blocks.
+
+\subsection{Battery study (RQ4)}
+\label{sec:battery-methods}
+
+To ask what the forecasts are worth, we simulate a 100\,MW / 400\,MWh battery that commits to a day-ahead schedule at 09:00 on $D-1$ and is paid the realised day-ahead price as a price-taker. For charging $c_t$, discharging $d_t$ (MW) and state of charge $s_t$ (MWh), the schedule solves
+\begin{equation}
+\max_{c,\,d}\ \sum_t p_t\,(d_t - c_t) - \kappa \sum_t (c_t + d_t) \quad\text{s.t.}\quad s_{t+1} = s_t + \eta\,c_t - d_t/\eta,\quad 40 \le s_t \le 360,\quad 0 \le c_t, d_t \le 100,
+\end{equation}
+without simultaneous charging and discharging, with a round-trip efficiency $\eta^2 = 0.88$ and a degradation cost $\kappa = \$10$ per MWh of throughput. The state of charge carries from day to day, and all revenue is net of degradation. Six strategies differ only in what they plan on:
+\begin{enumerate}
+\item \emph{Perfect foresight:} the realised prices, optimised over the whole window at once; an upper bound.
+\item \emph{Rule of thumb:} charge in the four cheapest and discharge in the four dearest hours of the median forecast.
+\item \emph{Median:} optimise the next 24 hours on the median forecast.
+\item \emph{Mean:} the same on the mean of the forecast distribution.
+\item \emph{48-hour rolling horizon:} optimise expected revenue over two days on scenarios and commit only the first. No forecast of $D+1$ exists at issue time, so the second day reuses the scenarios for $D$.
+\item \emph{Risk-averse:} maximise expected revenue minus $\lambda$ times the conditional value at risk of losses at 95\% \citep{rockafellar2000}.
+\end{enumerate}
+Scenarios (300 per day) are drawn from the 21 quantiles through a Gaussian copula fitted to the PIT values of the previous 56 days. The registered hypotheses are that the best probabilistic strategy (4 to 6) earns more than strategy 3 (RQ4a) and more than the rule of thumb (O5, a primary endpoint), each judged by whether a 95\% moving-block bootstrap interval of the mean daily difference excludes zero; and that CRPS and revenue are only loosely related across models, $|\rho| < 0.5$ (RQ4b). The strategy and $\lambda$ were chosen on validation, which selected the 48-hour horizon and $\lambda = 0.25$, and were committed before the test window was opened. Details the registration left open were fixed in writing before any revenue was computed.
 
 \paragraph{Operator reference (O3).} The IESO publishes pre-dispatch prices: advisory outputs of the hourly calculation engine that carries day-ahead schedules into real-time operations \citep{ieso2025engines}. They are not a forecast of the day-ahead price. As registered, we compare our median, issued at 09:00 on the day before delivery, with the operator's first pre-dispatch price for each hour, published at about 20:14 EST that evening. The hypothesis is supported if our MAE is lower with a Diebold--Mariano $p < 0.05$ on daily L1 losses. We treat the result as a reference, not a contest between like forecasts: when the pre-dispatch price appears, the day-ahead price for the same hours has been public for about seven hours.
 
@@ -380,7 +406,7 @@ Naive $D-7$ & $-11.18$ & $<10^{-15}$ & $<10^{-9}$ & $<10^{-8}$ & 24 & $-10.74$ &
 \label{fig:test-rel}
 \end{figure}
 
-\paragraph{Winter and spikes.} The test window's errors are dominated by winter. Mean CRPS ranged from \$2.06 in June to \$20.15 in January 2026 (Figure~\ref{fig:test-monthly}), and the five days of the late-January cold snap are LightGBM's five worst, with a daily CRPS of up to \$131 on 28 January. In those days every model failed, and the simpler the model, the better it did: mean CRPS was \$80.3/MWh for LightGBM, \$71.6 for LEAR, \$61.4 for SARIMAX and \$43.6 for the previous-day price, whose 90\% intervals covered 43\% of prices against LightGBM's 33\%. When prices jump to a level never seen in training, persistence adapts fastest. The cold snap erased LightGBM's accumulated lead over LEAR, which was rebuilt over the spring and summer (Figure~\ref{fig:test-cumulative}). The hours above the test window's 95th percentile (\$173.5/MWh) are 5\% of hours but produce 36\% of LightGBM's total CRPS, and its 90\% intervals cover only 61\% of them. On spike hours the previous-day price again has the lowest MAE, and spikes remain the main weakness of every model studied.
+\paragraph{Winter and spikes.} The test window's errors are dominated by winter. Mean CRPS ranged from \$2.06 in June to \$20.15 in January 2026 (Figure~\ref{fig:test-monthly}), and the five days of the late-January cold snap are LightGBM's five worst, with a daily CRPS of up to \$131 on 28 January. In those days every specialist failed, and the simpler the model, the better it did: mean CRPS was \$80.3/MWh for LightGBM, \$71.6 for LEAR, \$61.4 for SARIMAX and \$43.6 for the previous-day price, whose 90\% intervals covered 43\% of prices against LightGBM's 33\%. When prices jump to a level never seen in training, persistence adapts fastest. The cold snap erased LightGBM's accumulated lead over LEAR, which was rebuilt over the spring and summer (Figure~\ref{fig:test-cumulative}). The hours above the test window's 95th percentile (\$173.5/MWh) are 5\% of hours but produce 36\% of LightGBM's total CRPS, and its 90\% intervals cover only 61\% of them. On spike hours the previous-day price again has the lowest MAE, and spikes remain the main weakness of every model studied.
 
 \begin{figure}[htbp]
 \centering
@@ -406,6 +432,75 @@ Real-time OZP (hourly mean) & 388 & 29.19 & 36.34 & 5.10 & $2\times10^{-7}$ & ye
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{RQ2, foundation model: zero-shot against the specialists}
+\label{sec:tsfm-results}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Zero-shot Chronos-2 on the test window (392 days). Columns as in Table~\ref{tab:val}. Reduction: how much lower Chronos-2's CRPS is than each model's, with a 95\% moving-block bootstrap interval. Holm $p$: the three registered Diebold--Mariano tests, two-sided, adjusted as one family.}
+\label{tab:tsfm}
+\setlength{\tabcolsep}{3.5pt}\footnotesize
+\begin{tabular}{@{}lrrrrrrcr@{}}
+\toprule
+Model & CRPS & MAE & RMSE & 80\% cov. & 90\% cov. & 90\% width & Reduction, 95\% CI & Holm $p$ \\
+\midrule
+Chronos-2, zero-shot & \textbf{4.74} & \textbf{13.65} & \textbf{27.36} & 0.769 & 0.874 & \textbf{54.0} & -- & -- \\
+Blend (secondary) & 4.76 & 13.71 & 28.68 & 0.819 & 0.921 & 57.7 & -- & -- \\
+LightGBM + CQR & 5.75 & 16.18 & 36.95 & 0.803 & 0.901 & 63.2 & 17.5\% [7.6, 26.5] & $4\times10^{-4}$ \\
+LEAR & 6.40 & 16.58 & 34.90 & 0.795 & 0.888 & 80.9 & 25.9\% [18.9, 32.1] & -- \\
+SARIMAX & 6.78 & 17.76 & 34.75 & 0.791 & 0.886 & 85.7 & 30.1\% [24.7, 34.9] & $<10^{-15}$ \\
+Naive $D-1$ & 7.44 & 19.39 & 36.05 & 0.793 & 0.887 & 96.8 & 36.3\% [31.1, 41.0] & -- \\
+Naive $D-7$ & 11.60 & 29.47 & 59.99 & 0.776 & 0.879 & 145.4 & 59.1\% [52.9, 64.2] & $<10^{-15}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Registered tests.} Zero-shot Chronos-2 beats the simple baselines, so RQ2a is supported. RQ2b, that the best tuned specialist beats the best zero-shot model, is not supported, and the difference is significant in the opposite direction (Table~\ref{tab:tsfm}): Chronos-2's CRPS is 17.5\% below LightGBM's, and it is the better forecast on 67\% of days. Unlike LightGBM's advantage over LEAR, this one is also in the median, whose MAE is 16\% lower. In the 90\% model confidence set computed over all seven forecasts, only Chronos-2 and the blend remain (LightGBM $p = 0.029$).
+
+\paragraph{Where the gain comes from.} The largest difference is in January 2026, where Chronos-2's mean CRPS is \$13.0 against LightGBM's \$20.2, and in the cold snap itself, \$42 against \$80; there it roughly matches the previous-day price (\$44), which no specialist did. The result does not rest on those days. Without them Chronos-2 is still 11\% better (\$4.26 against \$4.79, $p = 3\times10^{-6}$), and it has the lower CRPS in 12 of 13 calendar months, June 2026 being the exception.
+
+\paragraph{Its weakness is calibration.} Its raw 90\% intervals cover 87.4\% of prices and its 80\% intervals 76.9\%, short of nominal. CQR would have widened them, but it did not improve the validation CRPS, and the registered choice was by CRPS. The blend covers 92.1\% at the same CRPS (\$4.76, $p = 0.87$ against Chronos-2), and may be the safer forecast to act on.
+
+\paragraph{Checks.} A result this strong can signal leakage. Tripling every price from the target day onward, and adding \$50, leaves the forecast for that day unchanged to the last digit, while the same change one day earlier moves it by hundreds of dollars. A separate re-score of the stored forecasts, which shares no code with the pipeline, reproduces both models' CRPS and MAE.
+
+\subsection{RQ4: what the forecasts are worth to a battery}
+\label{sec:battery-results}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Battery strategies on the test window (392 days), planned on LightGBM + CQR forecasts and settled at realised day-ahead prices, net of degradation. Worst 5\%: mean daily revenue on the worst 5\% of days.}
+\label{tab:battery}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Strategy & \$/MW-year & \% of perfect & Cycles/day & Worst 5\% (\$) & Losing days \\
+\midrule
+1. Perfect foresight & \num{51633} & 100.0 & 0.74 & $-$\num{12141} & 12.8\% \\
+2. Rule of thumb & \num{31763} & 61.5 & 0.73 & $-$\num{18173} & 23.7\% \\
+3. Median, 24 h & \num{31228} & 60.5 & 0.64 & $-$\num{2470} & 11.7\% \\
+4. Mean, 24 h & \num{31219} & 60.5 & 0.63 & $-$\num{2337} & 12.0\% \\
+5. 48-hour rolling horizon & \textbf{\num{37785}} & \textbf{73.2} & 0.72 & $-$\num{9235} & 19.9\% \\
+6. Risk-averse, $\lambda = 0.25$ & \num{29381} & 56.9 & 0.51 & $-$\num{1435} & 5.9\% \\
+6. Risk-averse, $\lambda = 0.5$ & \num{25677} & 49.7 & 0.42 & $-$\num{1650} & 4.3\% \\
+6. Risk-averse, $\lambda = 1$ & \num{20027} & 38.8 & 0.29 & $-$\num{887} & 2.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/battery_cumulative.pdf}
+\caption{Cumulative net revenue of the simulated battery over the test window.}
+\label{fig:battery}
+\end{figure}
+
+\paragraph{Registered tests.} The strategy chosen on validation earns \$\num{37785}/MW-year, 73\% of perfect foresight (Table~\ref{tab:battery}, Figure~\ref{fig:battery}). It beats planning on the median by \$\num{1797} a day (95\% interval \$\num{1249} to \$\num{2430}) and the rule of thumb by \$\num{1650} a day (\$646 to \$\num{2968}), so RQ4a and O5 are both supported as registered.
+
+\paragraph{Most of the gain is the horizon, not the uncertainty.} Strategy 5 differs from strategy 3 in two ways: it uses the forecast distribution, and it plans two days instead of one. A control added after seeing the results runs the same 48-hour plan on the median alone. The longer horizon accounts for \$\num{1579} of the \$\num{1797} a day (88\%), and the distribution for the remaining \$218 (95\% interval \$5 to \$519). The two strategies that use the distribution over a single day agree: planning on the mean is indistinguishable from planning on the median ($-\$3$ a day, $-\$171$ to $+\$135$), and risk aversion costs \$506 a day at $\lambda = 0.25$. We therefore do not read the supported hypothesis as evidence that uncertainty information is worth much to this battery. Where it does help is risk: at $\lambda = 0.25$ the battery loses money on 5.9\% of days instead of 11.7\%, for 6\% less revenue.
+
+\paragraph{Forecast quality matters more.} On the same 48-hour plan, our median earns \$\num{2275} a day more than the previous day's prices (95\% interval \$\num{1224} to \$\num{3318}). Across the five models run through strategy 4, revenue ranks exactly as CRPS does (Spearman's $\rho = -1$), so RQ4b, that accuracy and revenue are only loosely related, is not supported, though five models are few. Revenue also depends strongly on the battery itself: for strategy 3, a degradation cost of \$5 instead of \$10/MWh raises it by 40\% and \$20 halves it, while efficiencies of 85\% to 90\% move it by 7\% to 11\%. The cold snap contributes 7\% of the chosen strategy's revenue, in 1.3\% of the days.
+
+\paragraph{With the foundation model.} The registration feeds this study with the model that has the lowest validation CRPS. That was LightGBM when the study was run; Chronos-2 was validated a few hours later and would have been chosen had it come first. We therefore also ran strategies 3 to 5 on its forecasts, a secondary analysis registered before its test forecasts existed. The same 48-hour strategy then earns \$\num{40052}/MW-year, 77.6\% of perfect foresight, \$621 a day more than on LightGBM's forecasts (95\% interval $-\$28$ to $+\$\num{1410}$). On the two 24-hour plans the gain is \$696 and \$739 a day, and both intervals exclude zero. With six models, CRPS and revenue still rank identically.
 
 \subsection{Live out-of-sample performance}
 \label{sec:live-results}
@@ -465,13 +560,15 @@ Validation CRPS, for reference & 3.82 & 98\% interval (\$62.9) & 0.971 \\
 \section{Discussion}
 \label{sec:discussion}
 
-\paragraph{Sharpness, not coverage, separates the models.} Every model reaches roughly nominal coverage because each is calibrated on its own recent errors. What differs is how narrow the intervals are at that coverage, and the CRPS rewards narrow intervals only when they are also right. On the test window LightGBM's median is no better than LEAR's, yet its CRPS is 10\% lower, because its intervals are about a fifth narrower at the same coverage. Gradient-boosted quantile regression uses the shape of recent prices, the supply mix and the weather together to decide how uncertain each hour is, while the linear benchmarks' spread depends mainly on recent error levels. CQR then provides coverage without moving the median. For a user such as a battery operator, who acts on the spread between hours and the risk around it, this is the part of the forecast that matters.
+\paragraph{Sharpness, not coverage, separates the models.} Every model reaches roughly nominal coverage because each is calibrated on its own recent errors. What differs is how narrow the intervals are at that coverage, and the CRPS rewards narrow intervals only when they are also right. On the test window LightGBM's median is no better than LEAR's, yet its CRPS is 10\% lower, because its intervals are about a fifth narrower at the same coverage. Gradient-boosted quantile regression uses the shape of recent prices, the supply mix and the weather together to decide how uncertain each hour is, while the linear benchmarks' spread depends mainly on recent error levels. CQR then provides coverage without moving the median. How much that is worth to a user depends on the decision: for the simulated battery it mattered less than we expected (Section~\ref{sec:battery-results}).
 
 \paragraph{Validation overstated the margin, not the ranking.} LightGBM's advantage over LEAR fell from 18.8\% on validation, where it was tuned, to 10.2\% on the test window, while its advantage over the previous-day price fell only slightly (25.8\% to 22.7\%). The registered design is what makes this visible: had the test window been used for development, the smaller margin could not be told apart from overfitting.
 
-\paragraph{The redesign result frames the forecasting problem.} RQ1 shows that the new market is mainly \emph{more volatile within the day}, rather than more expensive in a way that ordinary variation cannot explain. That is where probabilistic forecasts matter most: a battery or a flexible load earns money from the spread between hours, and the value of a forecast spread depends on knowing how uncertain it is. RQ4 will test this directly.
+\paragraph{Why might a model that never saw Ontario win?} We can describe the result but not fully explain it. Two explanations fit. First, data: the new market offers a year or so of history, which is little for a model trained from scratch, while a pretrained model arrives with patterns learned elsewhere and uses the local history only as context. Second, speed of adaptation: Chronos-2 re-reads the full recent history every morning, whereas in this backtest LightGBM is refit weekly and its trees cannot predict far above prices seen in training. Its lead is largest in the cold snap, which fits the second explanation, but it also holds in calm months, which fits the first. Covariates matter too: on validation they took Chronos-2 from \$3.94 to \$3.71, and without them it was behind LightGBM. The practical lesson is that, in a market with little history, a zero-shot model belongs among the benchmarks a tuned model has to beat.
 
-\paragraph{Spikes are the open problem.} On validation, test and live data, the upper quantiles are too low during spikes, and the previous-day price beats every model on spike MAE. On the test window, 5\% of hours produce over a third of the total CRPS, and during the January cold snap the previous-day price beat every model. Extreme-value tails for the upper quantiles, features that anticipate scarcity such as the operator's adequacy forecasts, and a fallback toward persistence when prices leave the training range are natural next steps.
+\paragraph{The redesign result frames the forecasting problem.} RQ1 shows that the new market is mainly \emph{more volatile within the day}, rather than more expensive in a way that ordinary variation cannot explain. A battery or a flexible load earns money from exactly that spread between hours. RQ4 shows what helps it do so: first a better forecast and a longer plan, and only then knowledge of the uncertainty, which mainly buys fewer losing days.
+
+\paragraph{Spikes are the open problem.} On validation, test and live data, the upper quantiles are too low during spikes, and the previous-day price beats every specialist on spike MAE. On the test window, 5\% of hours produce over a third of LightGBM's total CRPS, and during the January cold snap the previous-day price beat every specialist. Chronos-2 is the only model here that beats it in those hours (spike MAE \$79.6 against \$91.9 for the previous-day price and \$112.5 for LightGBM), but an average miss of \$80 is still large. Extreme-value tails for the upper quantiles, features that anticipate scarcity such as the operator's adequacy forecasts, and a fallback toward persistence when prices leave the training range are natural next steps.
 
 \paragraph{What placebo calibration buys.} The registered rule would have reported a break with three of its four tests rejecting at $p < 10^{-15}$. Calibrating against the same statistics at dates where nothing changed shows that most of that evidence is ordinary drift. Placebo calibration is a cheap and transparent safeguard for any before-and-after study of a market change.
 
@@ -486,16 +583,19 @@ Validation CRPS, for reference & 3.82 & 98\% interval (\$62.9) & 0.971 \\
 \item \textbf{Exposure before the test.} As disclosed in the pre-registration, data-quality checks exposed summary statistics and a few dozen individual test-window prices before the seal was opened. No model was fitted, tuned or selected on them, and all configurations were frozen almost six weeks before the test run.
 \item \textbf{Temporal dependence.} Hourly prices are not exchangeable, so conformal coverage is checked empirically, not guaranteed. Bootstrap intervals use 7-day blocks to allow for dependence between days.
 \item \textbf{Operator reference.} The registered O3 comparison is not like for like (Section~\ref{sec:test-results}). Versions 1 to 3 of this report presented its day-ahead row as a 38\% improvement on the operator's forecast; version 3.1 withdraws that reading.
-\item \textbf{Scope.} This report covers the specialist side of RQ2. The zero-shot foundation models and the neural tier, RQ3 and RQ4 are still to come, and the live record does not yet include LEAR or SARIMAX.
+\item \textbf{Refitting.} LightGBM is refit weekly in the backtest, while Chronos-2 reads new prices daily without any fitting. Part of the gap may reflect that difference rather than the models. The live LightGBM model is refit daily.
+\item \textbf{One foundation model.} Only Chronos-2 has been run. Our claim is that this model, used this way, beats the specialists we tuned, not that foundation models do in general. Its weights predate the test window but not the validation window, so its validation score could in principle be flattered; the test score cannot.
+\item \textbf{Simulated battery.} The battery is a price-taker, trades only in the day-ahead market, and its second planning day reuses the first day's scenarios. Real revenue would also depend on operating reserve, real-time trading and grid charges.
+\item \textbf{Scope.} Other zero-shot models, fine-tuning (RQ2c), the neural tier and RQ3 are still to come, and the live record covers only LightGBM.
 \end{itemize}
 
 \section{Conclusion and next steps}
 
-Ontario's 2025 market redesign made day-ahead prices markedly more volatile within the day, without shifting their level beyond ordinary variation. In this market, on a pre-registered test year that includes a severe cold snap, a conformally calibrated gradient-boosted quantile model beats LEAR, SARIMAX and the previous-day price by 10--23\% in CRPS, is the only member of the 90\% model confidence set, and keeps nominal coverage with intervals a fifth to a third narrower. Its median is no better than LEAR's: the gain is in the distribution. Its weakness, shared by every model, is the upper tail during price spikes. Next, we will (i) add neural forecasters and zero-shot time-series foundation models to complete RQ2, and use them for RQ3; (ii) target the spike problem with extreme-value upper tails and scarcity features; and (iii) simulate a 100\,MW / 400\,MWh battery dispatched on the forecasts, to test whether better calibration earns more revenue (RQ4).
+Ontario's 2025 market redesign made day-ahead prices markedly more volatile within the day, without shifting their level beyond ordinary variation. In this market, on a pre-registered test year that includes a severe cold snap, a conformally calibrated gradient-boosted quantile model beats LEAR, SARIMAX and the previous-day price by 10--23\% in CRPS and keeps nominal coverage with intervals a fifth to a third narrower. We expected such a tuned specialist to beat a pretrained model that had never seen Ontario prices. It did not: zero-shot Chronos-2 has a CRPS 17.5\% lower still, in the median as well as the distribution, though its intervals are slightly too narrow. For a simulated battery, better forecasts and a two-day plan are worth far more than knowledge of the uncertainty, which mainly reduces the number of losing days. Price spikes remain the main weakness of every model. Next, we will (i) add further zero-shot models, a fine-tuned Chronos-2 and the neural tier to complete RQ2; (ii) measure how quickly each approach recovers after a redesign (RQ3); and (iii) test the foundation model and the blend live, beside the current production model.
 
 \section*{Reproducibility and data}
 
-Code, the pre-registration (with commit hash and SHA-256), the frozen configurations and the results files are at \url{https://github.com/Muhammad-Memon542/GridCast}. Every number in Sections~\ref{sec:data} to \ref{sec:test-results} comes from a results file in that repository: the test-window scores, tests and operator comparison from \nolinkurl{docs/results/rq2.md} (generated by \texttt{gridcast test-window}), and the bootstrap intervals, Giacomini--White and per-hour tests and Figures~\ref{fig:test-monthly} to \ref{fig:test-cumulative} from \nolinkurl{scripts/figures/test_window_verify.py}, an independent re-score of the cached test forecasts that reproduces every point estimate in \texttt{rq2.md}. The live analyses in Section~\ref{sec:live-results} are produced by \texttt{scripts/figures/live\_diagnostics.py} from the public forecast log at \url{https://github.com/Muhammad-Memon542/GridCast-forecasts}. The live dashboard is at \url{https://gridcast.muhammadmemon.ca}.
+Code, the pre-registration (with commit hash and SHA-256), the frozen configurations and the results files are at \url{https://github.com/Muhammad-Memon542/GridCast}. Every number in Sections~\ref{sec:data} to \ref{sec:test-results} comes from a results file in that repository: the test-window scores, tests and operator comparison from \nolinkurl{docs/results/rq2.md} (generated by \texttt{gridcast test-window}), and the bootstrap intervals, Giacomini--White and per-hour tests and Figures~\ref{fig:test-monthly} to \ref{fig:test-cumulative} from \nolinkurl{scripts/figures/test_window_verify.py}, an independent re-score of the cached test forecasts that reproduces every point estimate in \texttt{rq2.md}. The foundation-model results are in \nolinkurl{docs/results/rq2_tsfm.md} and the battery results in \nolinkurl{docs/results/rq4.md}; the leak check and re-score are \nolinkurl{scripts/research/tsfm_leak_check.py} and \nolinkurl{tsfm_rescore.py}. The live analyses in Section~\ref{sec:live-results} are produced by \texttt{scripts/figures/live\_diagnostics.py} from the public forecast log at \url{https://github.com/Muhammad-Memon542/GridCast-forecasts}. The live dashboard is at \url{https://gridcast.muhammadmemon.ca}.
 
 \paragraph{Data acknowledgements.} Market data: Copyright \copyright\ 2004--2022 Independent Electricity System Operator, all rights reserved. This information is subject to the Terms of Use set out in the IESO's website (\url{www.ieso.ca}). Price history before live collection is data provided by Grid Status (\url{https://www.gridstatus.io}) and is not redistributed. Weather forecasts are from Open-Meteo, used under its terms for non-commercial use.
 
@@ -504,6 +604,9 @@ Code, the pre-registration (with commit hash and SHA-256), the frozen configurat
 
 \bibitem[Akiba et~al.(2019)]{akiba2019}
 Akiba, T., Sano, S., Yanase, T., Ohta, T. and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. In \emph{Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery \& Data Mining}, 2623--2631.
+
+\bibitem[Ansari et~al.(2025)]{ansari2025}
+Ansari, A.~F., Shchur, O., K\"uken, J., Auer, A., Han, B., Mercado, P., et~al. (2025). Chronos-2: From univariate to universal forecasting. \emph{arXiv preprint} arXiv:2510.15821.
 
 \bibitem[Bai and Perron(1998)]{bai1998}
 Bai, J. and Perron, P. (1998). Estimating and testing linear models with multiple structural changes. \emph{Econometrica}, 66(1), 47--78.
@@ -565,6 +668,9 @@ Koenker, R. and Bassett, G. (1978). Regression quantiles. \emph{Econometrica}, 4
 \bibitem[Lago et~al.(2021)]{lago2021}
 Lago, J., Marcjasz, G., De~Schutter, B. and Weron, R. (2021). Forecasting day-ahead electricity prices: A review of state-of-the-art algorithms, best practices and an open-access benchmark. \emph{Applied Energy}, 293, 116983.
 
+\bibitem[Lichtendahl et~al.(2013)]{lichtendahl2013}
+Lichtendahl, K.~C., Grushka-Cockayne, Y. and Winkler, R.~L. (2013). Is it better to average probabilities or quantiles? \emph{Management Science}, 59(7), 1594--1611.
+
 \bibitem[Nosek et~al.(2018)]{nosek2018}
 Nosek, B.~A., Ebersole, C.~R., DeHaven, A.~C. and Mellor, D.~T. (2018). The preregistration revolution. \emph{Proceedings of the National Academy of Sciences}, 115(11), 2600--2606.
 
@@ -573,6 +679,9 @@ Nowotarski, J. and Weron, R. (2018). Recent advances in electricity price foreca
 
 \bibitem[Politis and Romano(1994)]{politis1994}
 Politis, D.~N. and Romano, J.~P. (1994). The stationary bootstrap. \emph{Journal of the American Statistical Association}, 89(428), 1303--1313.
+
+\bibitem[Rockafellar and Uryasev(2000)]{rockafellar2000}
+Rockafellar, R.~T. and Uryasev, S. (2000). Optimization of conditional value-at-risk. \emph{Journal of Risk}, 2(3), 21--41.
 
 \bibitem[Romano et~al.(2019)]{romano2019}
 Romano, Y., Patterson, E. and Cand\`es, E. (2019). Conformalized quantile regression. In \emph{Advances in Neural Information Processing Systems}, 32.
