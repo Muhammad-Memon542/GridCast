@@ -126,3 +126,13 @@ Each amendment is dated, gives its reason, and is committed before any model tou
 Each deviation is dated, gives its reason and expected effect, and is repeated in the paper.
 
 - **2027-01-01, O3 interpretation and a post hoc benchmark (after the test run; no registered result changes).** The registered O3 comparison is still computed and reported unchanged, and its criterion is met for both targets. It is no longer presented as evidence of beating the operator, because pre-dispatch prices are advisory outputs for real-time operations, not a day-ahead price forecast, and the day-ahead price was public before they were issued. A benchmark chosen after seeing the results, the published day-ahead price reused as the real-time forecast, is reported next to it and labelled as not registered: it is more accurate than both (MAE 26.67 against 29.19 and 36.34 $/MWh). Expected effect: a weaker, accurate claim (ADR-014).
+- **2027-01-01, RQ4 operationalisation (before any battery revenue was computed, on validation or test).** The registered text leaves these choices open; they are fixed here:
+  - *Initial state of charge:* 50% (200 MWh) at the start of each window. Strategies 3, 4 and 6 return to it at the end of every day (terminal = initial).
+  - *Price-path inputs:* the mean is the integral of the piecewise-linear quantile function, with the 1% and 99% quantiles held flat in the tails (never extrapolated).
+  - *Scenarios:* 300 per day. The Gaussian copula uses the 24 x 24 correlation of normal-score PITs of the same model's forecasts over the 56 days before issue whose prices were public at issue, shrunk 20% towards exp(-|i - j| / 6); with fewer than 28 such days that target is used alone.
+  - *Strategy 2:* the 4 cheapest and 4 dearest hours of the median forecast, at full power in clock order, limited by the state of charge.
+  - *Strategy 5:* no model forecasts day D+1 at the issue time, so the second day of the 48-hour horizon reuses D's scenarios. Only D is committed; the state of charge at the end of the second day must be at least the initial one.
+  - *Strategy 1:* one optimisation over the whole window, so it bounds every strategy, including 5.
+  - *Selection on validation:* lambda for strategy 6, then the best of strategies 4, 5 and 6, by mean daily revenue net of degradation over 2025-07-01 to 2025-10-31.
+  - *Revenue* is net of degradation. Leftover energy at the end of a window has no value.
+  - *Expected effect:* none can be stated; no revenue has been seen.
