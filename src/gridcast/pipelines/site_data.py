@@ -139,6 +139,37 @@ def rq2_test() -> dict[str, Any]:
     }
 
 
+def rq4() -> dict[str, Any]:
+    """The battery study (M5): registered comparisons and the post hoc decomposition."""
+    path = REPO_ROOT / "docs" / "results" / "rq4.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    post = data["post_hoc_decomposition"]
+    keep = ("revenue_per_mw_year", "share_of_perfect_foresight")
+
+    def short(row: dict[str, Any]) -> dict[str, float]:
+        return {k: round(float(row[k]), 4) for k in keep}
+
+    def gap(row: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "per_day": round(float(row["mean_per_day"]), 1),
+            "ci95": [round(float(v), 1) for v in row["ci95"]],
+        }
+
+    return {
+        "window": data["window"],
+        "best": data["rq4a"]["best"],
+        "strategies": {k: short(v) for k, v in data["strategies"].items()},
+        "naive_forecast_24h": short(data["rq4b"]["models"]["naive_d1"]),
+        "vs_median": gap(data["rq4a"]),
+        "vs_rule_of_thumb": gap(data["o5"]),
+        "horizon": gap(post["horizon_effect"]),
+        "distribution": gap(post["distribution_effect"]),
+        "forecast": gap(post["forecast_effect_48h"]),
+    }
+
+
 def status(rq1_result: dict[str, Any], rq2_result: dict[str, Any]) -> dict[str, str]:
     rq1_text = "Placebo reference ready; go-live verdict after the data gate (G1)"
     if rq1_result:
@@ -158,7 +189,7 @@ def status(rq1_result: dict[str, Any], rq2_result: dict[str, Any]) -> dict[str, 
         "rq1": rq1_text,
         "rq2": rq2_text,
         "rq3": "Not started; needs the foundation models (M4)",
-        "rq4": "Not started; battery simulation (M5)",
+        "rq4": "Complete on the test year (docs/results/rq4.md)",
     }
 
 
@@ -188,6 +219,7 @@ def build(out: Path | None = None) -> Path:
         "rq1_placebo": placebo(),
         "rq1": rq1(),
         "rq2_test": rq2_test(),
+        "rq4": rq4(),
         "status": status(rq1(), rq2_test()),
     }
     out = out or REPO_ROOT / "site" / "data" / "site.json"

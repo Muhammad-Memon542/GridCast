@@ -179,6 +179,14 @@
         <p>The grid operator's pre-dispatch prices are a reference, not a rival: they are advisory projections for real-time operations, issued about 11 hours later. Against real-time prices GridCast's median was closer on average (<span id="fi-o3-us">$29.2</span> against <span id="fi-o3-op">$36.3</span>/MWh), but simply reusing the published day-ahead price was closer still (<span id="fi-o3-da">$26.7</span>).</p>
       </article>
 
+      <article class="finding" id="fi-battery" hidden>
+        <p class="finding-tag">RQ4 · Simulation · Is the forecast worth money?</p>
+        <h3>Better forecasts and longer planning pay. Knowing the uncertainty adds only a little.</h3>
+        <ul class="bars" id="fi-bat-bars" aria-label="Battery revenue by strategy, test year"></ul>
+        <p class="mini-note">Revenue of a simulated 100 MW / 400 MWh battery over the 392-day test year, $ per MW-year, net of wear. Scheduled before the auction, settled at the real day-ahead prices.</p>
+        <p>The strategy chosen on validation reached <span id="fi-bat-pf">73%</span> of what perfect foresight would have earned, <span id="fi-bat-gain">$1,797</span> a day more than planning each day on the median forecast. Both registered tests pass. But that strategy also plans two days ahead instead of one, and a control run shows that is where <span id="fi-bat-hor">88%</span> of the gain comes from; using the full distribution added <span id="fi-bat-dist">$218</span> a day (95% CI <span id="fi-bat-ci">$5 to $519</span>). Forecast quality mattered more: the same two-day plan run on yesterday's prices, instead of the median forecast, earned <span id="fi-bat-naive">$2,275</span> a day less.</p>
+      </article>
+
       <article class="finding">
         <p class="finding-tag">Live · Is the uncertainty honest?</p>
         <h3>Calibrated overall, with a slight upward lean in the middle.</h3>
@@ -233,7 +241,7 @@
       <li><span class="step-time mono">Hourly</span><h3>Collect</h3><p>Every published version of each IESO report is archived: 13,000+ files, many of which IESO deletes after 30–90 days.</p></li>
       <li><span class="step-time mono">Hourly</span><h3>Validate</h3><p>Schema checks, and an availability timestamp on every row recording when it became public.</p></li>
       <li><span class="step-time mono">09:00</span><h3>Features</h3><p>Lagged prices, demand, supply by fuel, interties and weather forecasts for eight cities, as known at 09:00. Leakage is tested in CI.</p></li>
-      <li><span class="step-time mono">09:00</span><h3>Model</h3><p>LightGBM quantile regression: 21 quantiles for each of 24 hours, refit weekly.</p></li>
+      <li><span class="step-time mono">09:00</span><h3>Model</h3><p>LightGBM quantile regression: 21 quantiles for each of 24 hours, refit every morning.</p></li>
       <li><span class="step-time mono">09:00</span><h3>Calibrate</h3><p>Rolling conformalized quantile regression on the last 56 days widens or narrows each interval.</p></li>
       <li><span class="step-time mono">≈09:10</span><h3>Publish</h3><p>Committed to a public, append-only Git log before the 10:00 bid deadline.</p></li>
       <li><span class="step-time mono">14:20</span><h3>Score</h3><p>Graded against the day-ahead prices IESO publishes at about 13:30.</p></li>

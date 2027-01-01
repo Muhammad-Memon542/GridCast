@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from gridcast.pipelines.site_data import LABELS, build, preregistration, validation
+from gridcast.pipelines.site_data import LABELS, build, preregistration, rq4, validation
 
 
 def test_preregistration_hash_matches_the_registered_text() -> None:
@@ -26,3 +26,12 @@ def test_build_writes_site_json(tmp_path: Path) -> None:
     data = json.loads(out.read_text())
     assert set(data) >= {"project", "preregistration", "validation", "rq1_placebo", "status"}
     assert data["project"]["battery"] == {"power_mw": 100.0, "energy_mwh": 400.0}
+
+
+def test_battery_block_matches_the_result_file_and_adds_up() -> None:
+    block = rq4()
+    shares = {k: v["share_of_perfect_foresight"] for k, v in block["strategies"].items()}
+    assert max(shares, key=lambda k: shares[k]) == "perfect_foresight"
+    assert block["best"] in shares
+    parts = block["horizon"]["per_day"] + block["distribution"]["per_day"]
+    assert abs(parts - block["vs_median"]["per_day"]) < 0.2

@@ -1,6 +1,6 @@
 {
- "generated_at_utc": "2027-01-01T08:10:17+00:00",
- "code_git_sha": "412d0ac",
+ "generated_at_utc": "2027-01-01T08:26:11+00:00",
+ "code_git_sha": "bd7a28a",
  "project": {
   "issue_time_local": "09:00",
   "quantiles": [
@@ -2956,10 +2956,91 @@
    }
   }
  },
+ "rq4": {
+  "window": {
+   "start": "2025-11-01",
+   "end": "2026-11-27",
+   "days": 392
+  },
+  "best": "rolling_48h",
+  "strategies": {
+   "perfect_foresight": {
+    "revenue_per_mw_year": 51632.7091,
+    "share_of_perfect_foresight": 1.0
+   },
+   "rule_of_thumb": {
+    "revenue_per_mw_year": 31762.9629,
+    "share_of_perfect_foresight": 0.6152
+   },
+   "median": {
+    "revenue_per_mw_year": 31228.0764,
+    "share_of_perfect_foresight": 0.6048
+   },
+   "mean": {
+    "revenue_per_mw_year": 31218.7712,
+    "share_of_perfect_foresight": 0.6046
+   },
+   "rolling_48h": {
+    "revenue_per_mw_year": 37785.4706,
+    "share_of_perfect_foresight": 0.7318
+   },
+   "cvar_0.25": {
+    "revenue_per_mw_year": 29380.7737,
+    "share_of_perfect_foresight": 0.569
+   },
+   "cvar_0.5": {
+    "revenue_per_mw_year": 25677.1191,
+    "share_of_perfect_foresight": 0.4973
+   },
+   "cvar_1": {
+    "revenue_per_mw_year": 20027.1325,
+    "share_of_perfect_foresight": 0.3879
+   }
+  },
+  "naive_forecast_24h": {
+   "revenue_per_mw_year": 23841.3391,
+   "share_of_perfect_foresight": 0.4617
+  },
+  "vs_median": {
+   "per_day": 1796.5,
+   "ci95": [
+    1248.6,
+    2430.3
+   ]
+  },
+  "vs_rule_of_thumb": {
+   "per_day": 1650.0,
+   "ci95": [
+    645.8,
+    2967.5
+   ]
+  },
+  "horizon": {
+   "per_day": 1579.0,
+   "ci95": [
+    1081.7,
+    2133.7
+   ]
+  },
+  "distribution": {
+   "per_day": 217.5,
+   "ci95": [
+    4.9,
+    519.4
+   ]
+  },
+  "forecast": {
+   "per_day": 2275.0,
+   "ci95": [
+    1224.0,
+    3317.9
+   ]
+  }
+ },
  "status": {
   "rq1": "Verdict: no break in price level (p = 0.47), but volatility shifted more than at any of 48 placebo dates (p = 0.020). Hypothesis (level and volatility) not supported",
   "rq2": "Specialists scored on the test year (392 days); foundation-model comparison follows in M4",
   "rq3": "Not started; needs the foundation models (M4)",
-  "rq4": "Not started; battery simulation (M5)"
+  "rq4": "Complete on the test year (docs/results/rq4.md)"
  }
 }

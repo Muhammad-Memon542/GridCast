@@ -353,6 +353,46 @@ function renderTrack(sc) {
   });
 }
 
+function renderBattery(b) {
+  if (!b || !b.strategies) return;
+  const s = b.strategies;
+  const rows = [
+    ["Perfect foresight (the ceiling)", s.perfect_foresight, "ceiling"],
+    ["Full forecast, 48-hour plan", s[b.best], "us"],
+    ["Rule of thumb on our forecast", s.rule_of_thumb, ""],
+    ["Median forecast, 24-hour plan", s.median, ""],
+    ["Yesterday's prices, 24-hour plan", b.naive_forecast_24h, ""],
+  ];
+  const top = s.perfect_foresight.revenue_per_mw_year;
+  const list = $("fi-bat-bars");
+  list.replaceChildren(...rows.map(([label, v, kind]) => {
+    const li = document.createElement("li");
+    if (kind) li.className = kind;
+    const name = document.createElement("span");
+    name.className = "bars-label";
+    name.textContent = label;
+    const track = document.createElement("span");
+    track.className = "bars-track";
+    const bar = document.createElement("span");
+    bar.className = "bars-fill";
+    bar.style.width = `${(100 * v.revenue_per_mw_year) / top}%`;
+    track.appendChild(bar);
+    const value = document.createElement("span");
+    value.className = "bars-value mono";
+    value.textContent = `$${(v.revenue_per_mw_year / 1000).toFixed(1)}k`;
+    li.append(name, track, value);
+    return li;
+  }));
+  const dollars = (v) => `$${Math.round(v).toLocaleString("en-CA")}`;
+  set("fi-bat-pf", pct(s[b.best].share_of_perfect_foresight, 0));
+  set("fi-bat-gain", dollars(b.vs_median.per_day));
+  set("fi-bat-hor", pct(b.horizon.per_day / b.vs_median.per_day, 0));
+  set("fi-bat-dist", dollars(b.distribution.per_day));
+  set("fi-bat-ci", b.distribution.ci95.map(dollars).join(" to "));
+  set("fi-bat-naive", dollars(b.forecast.per_day));
+  $("fi-battery").hidden = false;
+}
+
 function renderFindings(site) {
   placeboStrips($("fi-placebo"), site);
   set("fi-p-vol", `p = ${site.rq1.p_values.chow_f_log_sd.toFixed(3)}`);
@@ -399,6 +439,8 @@ function renderFindings(site) {
     if (sharper.length) set("k-sharp", `${Math.round(Math.min(...sharper) * 100)}–${Math.round(Math.max(...sharper) * 100)}%`);
   }
   if (gains.length) set("k-skill", `${Math.round(Math.min(...gains) * 100)}–${Math.round(Math.max(...gains) * 100)}%`);
+
+  renderBattery(site.rq4);
 
   const pr = site.preregistration;
   if (pr) {
