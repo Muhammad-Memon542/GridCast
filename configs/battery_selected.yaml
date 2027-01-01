@@ -1,0 +1,90 @@
+study: RQ4 battery
+forecast_model: lgbm
+window:
+- '2025-07-01'
+- '2025-10-31'
+cvar_strategy: cvar_0.25
+best_probabilistic_strategy: rolling_48h
+validation:
+  perfect_foresight:
+    days: 123
+    revenue_per_day: 15501.365809560328
+    revenue_per_mw_year: 56579.985204895194
+    share_of_perfect_foresight: 1.0
+    cycles_per_day: 0.7896210285054687
+    revenue_per_mwh_discharged: 49.078498577032796
+    worst_day: -7449.376643341892
+    cvar_5: -2029.7545871390655
+    losing_days: 0.04065040650406504
+  rule_of_thumb:
+    days: 123
+    revenue_per_day: 12703.256744624496
+    revenue_per_mw_year: 46366.88711787941
+    share_of_perfect_foresight: 0.8194927402325979
+    cycles_per_day: 0.7390123434427793
+    revenue_per_mwh_discharged: 42.97376375827778
+    worst_day: -5501.418401753422
+    cvar_5: -3174.3254618491615
+    losing_days: 0.0975609756097561
+  median:
+    days: 123
+    revenue_per_day: 12535.064643351452
+    revenue_per_mw_year: 45752.9859482328
+    share_of_perfect_foresight: 0.8086425930043251
+    cycles_per_day: 0.7242286248387836
+    revenue_per_mwh_discharged: 43.27039906128334
+    worst_day: -6520.975080596277
+    cvar_5: -2127.122139523975
+    losing_days: 0.056910569105691054
+  mean:
+    days: 123
+    revenue_per_day: 12683.477167977811
+    revenue_per_mw_year: 46294.69166311901
+    share_of_perfect_foresight: 0.8182167509494803
+    cycles_per_day: 0.7120874282981423
+    revenue_per_mwh_discharged: 44.52921321153909
+    worst_day: -6297.707055899185
+    cvar_5: -1103.9947716091613
+    losing_days: 0.032520325203252036
+  rolling_48h:
+    days: 123
+    revenue_per_day: 13712.887173608486
+    revenue_per_mw_year: 50052.03818367098
+    share_of_perfect_foresight: 0.8846244480696782
+    cycles_per_day: 0.7351798266564766
+    revenue_per_mwh_discharged: 46.63106452462558
+    worst_day: -7104.714968410562
+    cvar_5: -3168.431005591519
+    losing_days: 0.06504065040650407
+  cvar_0.25:
+    days: 123
+    revenue_per_day: 12386.52366613199
+    revenue_per_mw_year: 45210.81138138177
+    share_of_perfect_foresight: 0.7990601485252811
+    cycles_per_day: 0.6680397649108428
+    revenue_per_mwh_discharged: 46.353990872778006
+    worst_day: -2608.755138428225
+    cvar_5: -510.58339996397586
+    losing_days: 0.016260162601626018
+  cvar_0.5:
+    days: 123
+    revenue_per_day: 12050.127686593243
+    revenue_per_mw_year: 43982.966056065336
+    share_of_perfect_foresight: 0.7773590943297032
+    cycles_per_day: 0.6345410205499286
+    revenue_per_mwh_discharged: 47.475763175050254
+    worst_day: -1924.254903369614
+    cvar_5: -470.8673822439772
+    losing_days: 0.024390243902439025
+  cvar_1:
+    days: 123
+    revenue_per_day: 10574.682610954946
+    revenue_per_mw_year: 38597.59152998555
+    share_of_perfect_foresight: 0.6821774765442349
+    cycles_per_day: 0.5370669119524379
+    revenue_per_mwh_discharged: 49.224232472784635
+    worst_day: -1505.4932117508106
+    cvar_5: -215.07045882154438
+    losing_days: 0.008130081300813009
+frozen_at_utc: '2027-01-01T08:19:44+00:00'
+code_git_sha: db5039d
