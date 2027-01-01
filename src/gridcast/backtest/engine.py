@@ -106,19 +106,26 @@ def run_backtest(
     for day in days:
         rows = by_day[day]
         issue = pd.Timestamp(rows["issue_time_utc"].iloc[0])
+        due = last_fit is None or (day - last_fit).days >= config.refit_every_days
         if out_dir is not None and (out_dir / f"day={day}.parquet").exists():
+            # Keep the refit calendar over cached days, so a resumed run equals a straight one.
+            if due:
+                last_fit, model = day, None
             continue
-        if model is None or last_fit is None or (day - last_fit).days >= config.refit_every_days:
-            train_x, train_y = _training_set(features, da_ozp, day, issue, config)
+        if due or model is None:
+            # Resuming between refits: rebuild the model of the last scheduled refit day.
+            fit_day = day if due or last_fit is None else last_fit
+            fit_issue = pd.Timestamp(by_day[fit_day]["issue_time_utc"].iloc[0])
+            train_x, train_y = _training_set(features, da_ozp, fit_day, fit_issue, config)
             if train_x[DAY].nunique() < config.min_train_days:
                 log.info("backtest_skip_day", day=str(day), reason="not enough training days")
                 continue
             model = factory()
             started = clock.perf_counter()
-            model.fit(train_x, train_y, as_of=issue.to_pydatetime())
+            model.fit(train_x, train_y, as_of=fit_issue.to_pydatetime())
             result.fit_seconds += clock.perf_counter() - started
             result.fits += 1
-            last_fit = day
+            last_fit = fit_day
             in_sample = getattr(model, "in_sample_residuals", None)
 
         observe = getattr(model, "observe", None)
@@ -152,7 +159,10 @@ def run_backtest(
         )
         if out_dir is not None:
             out_dir.mkdir(parents=True, exist_ok=True)
-            record.to_parquet(out_dir / f"day={day}.parquet", index=False)
+            # write then rename: an interrupted run never leaves a truncated day behind
+            partial = out_dir / f".day={day}.parquet.tmp"
+            record.to_parquet(partial, index=False)
+            partial.replace(out_dir / f"day={day}.parquet")
         history.append(record)
 
     result.forecasts = pd.concat(history, ignore_index=True) if history else pd.DataFrame()

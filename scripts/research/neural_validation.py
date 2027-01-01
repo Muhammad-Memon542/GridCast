@@ -47,7 +47,9 @@ def run(name: str, params: dict[str, Any], out: Path) -> dict[str, Any]:
     if not on_ac_power():
         raise UnpluggedError("on battery: stopping (resumes where it left off when rerun)")
     started = time.perf_counter()
-    result, scores = run_validation(name, params={name: params}, calibrate=True)
+    # one file per forecast day: an interrupted configuration resumes at the next day
+    cache = Settings().data_dir / "gold" / "forecasts" / "validation"
+    result, scores = run_validation(name, params={name: params}, calibrate=True, out_root=cache)
     record = {
         "model": name,
         "params": params,

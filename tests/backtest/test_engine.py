@@ -163,6 +163,32 @@ def test_deterministic_and_resumable(tmp_path: Path) -> None:
     assert (tmp_path / "run" / "run.json").exists()
 
 
+def test_resuming_between_weekly_refits_matches_a_straight_run(tmp_path: Path) -> None:
+    feats, da = synthetic()
+    cols = ["target_ts_utc", "quantile", "value"]
+
+    def run(out: Path | None = None) -> pd.DataFrame:
+        return run_backtest(
+            lambda: LGBMQuantile(n_estimators=20, num_threads=1),
+            feats,
+            da,
+            _config(refit_every_days=7),
+            seal=SEAL,
+            out_dir=out,
+        ).forecasts
+
+    straight = run()
+    run(tmp_path)
+    files = sorted(tmp_path.glob("day=*.parquet"))
+    for f in files[10:]:  # interrupted three days after the second weekly refit
+        f.unlink()
+    resumed = run(tmp_path).sort_values(["target_ts_utc", "quantile"], ignore_index=True)
+    pd.testing.assert_frame_equal(
+        resumed[cols], straight.sort_values(["target_ts_utc", "quantile"], ignore_index=True)[cols]
+    )
+    assert not list(tmp_path.glob(".day=*.tmp"))
+
+
 def test_lear_learns_the_daily_shape() -> None:
     feats, da = synthetic()
     result = run_backtest(LEAR, feats, da, _config(refit_every_days=7), seal=SEAL)
