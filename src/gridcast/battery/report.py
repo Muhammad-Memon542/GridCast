@@ -21,7 +21,7 @@ from scipy.stats import spearmanr
 
 from gridcast.backtest.dataset import truth
 from gridcast.backtest.engine import git_sha
-from gridcast.backtest.freeze import FROZEN_DIR, load_frozen
+from gridcast.backtest.freeze import FROZEN_DIR, frozen_path, load_frozen
 from gridcast.backtest.runner import load_backtest_config, run_test, run_validation
 from gridcast.backtest.seal import WindowSeal
 from gridcast.battery.dispatch import Array, Battery, Schedule, optimise
@@ -77,12 +77,12 @@ def _validation_forecasts(model: str, data_dir: Path) -> pd.DataFrame:
     return result.forecasts
 
 
-def _test_market(model: str, data_dir: Path, actual: pd.Series, last_day: date) -> Market:
+def model_market(model: str, data_dir: Path, actual: pd.Series, last_day: date) -> Market:
     frozen = load_frozen(model)
     result, _ = run_test(
         str(frozen["model"]),
         frozen,
-        FROZEN_DIR / f"{model}.yaml",
+        frozen_path(model),
         data_dir=data_dir,
         out_root=data_dir / "gold" / "forecasts" / "test",
         last_day=last_day,
@@ -120,7 +120,7 @@ def choose(data_dir: Path) -> Path:
     return SELECTION
 
 
-def _daily_cycle(path: Array, battery: Battery) -> Plan:
+def daily_cycle(path: Array, battery: Battery) -> Plan:
     """Optimise each day on ``path`` and return to half charge every night."""
     half = (battery.energy / 2, battery.energy / 2)
 
@@ -140,7 +140,7 @@ def _two_days(path: Array, battery: Battery) -> Plan:
     return plan
 
 
-def _diff(a: Outcome, b: Outcome, seed: int = 0) -> dict[str, Any]:
+def revenue_gap(a: Outcome, b: Outcome, seed: int = 0) -> dict[str, Any]:
     d = a.revenue - b.revenue
     lo, hi = block_bootstrap_ci(d, seed=seed)
     return {
@@ -160,7 +160,7 @@ def run(data_dir: Path) -> dict[str, Any]:
     seal.check(last)
     battery, actual = Battery.default(), _actual(data_dir)
     champion, best = str(chosen["forecast_model"]), str(chosen["best_probabilistic_strategy"])
-    m = _test_market(champion, data_dir, actual, last)
+    m = model_market(champion, data_dir, actual, last)
     scen = day_scenarios(m)
     runs = strategies(m, battery, scen)
     top = runs["perfect_foresight"]
@@ -171,8 +171,8 @@ def run(data_dir: Path) -> dict[str, Any]:
     by_model: dict[str, dict[str, Any]] = {}
     per_model = {}
     for name in _specialists():
-        mm = m if name == champion else _test_market(name, data_dir, actual, last)
-        o = simulate(mm, battery, _daily_cycle(mm.mean(), battery))
+        mm = m if name == champion else model_market(name, data_dir, actual, last)
+        o = simulate(mm, battery, daily_cycle(mm.mean(), battery))
         per_model[name] = o
         key = next(k for k in rq2 if k.removesuffix("+cqr") == name)
         by_model[name] = {"crps": rq2[key]["crps"], **describe(o, top, battery)}
@@ -184,14 +184,14 @@ def run(data_dir: Path) -> dict[str, Any]:
     # Post hoc control (§12, 2027-01-01): strategy 5 changes the horizon as well as the input.
     # The same 48-hour plan on the median, and on yesterday's prices, separates the two.
     control = simulate(m, battery, _two_days(m.median(), battery))
-    naive = _test_market("naive_d1", data_dir, actual, last)
+    naive = model_market("naive_d1", data_dir, actual, last)
     naive_48h = simulate(naive, battery, _two_days(naive.median(), battery))
     decomposition = {
         "median_48h": describe(control, top, battery),
         "naive_d1_48h": describe(naive_48h, top, battery),
-        "horizon_effect": _diff(control, runs["median"]),
-        "distribution_effect": _diff(runs["rolling_48h"], control),
-        "forecast_effect_48h": _diff(control, naive_48h),
+        "horizon_effect": revenue_gap(control, runs["median"]),
+        "distribution_effect": revenue_gap(runs["rolling_48h"], control),
+        "forecast_effect_48h": revenue_gap(control, naive_48h),
     }
 
     sweeps: dict[str, dict[str, dict[str, float]]] = {"efficiency": {}, "degradation": {}}
@@ -207,7 +207,7 @@ def run(data_dir: Path) -> dict[str, Any]:
         pf = perfect_foresight(m, b)
         row = {"perfect_foresight": float(pf.revenue.mean() * 365 / b.power)}
         for k, q in plans.items():
-            o = simulate(m, b, _daily_cycle(q, b))
+            o = simulate(m, b, daily_cycle(q, b))
             row[k] = float(o.revenue.mean() * 365 / b.power)
         sweeps[group][label] = row
 
@@ -217,11 +217,11 @@ def run(data_dir: Path) -> dict[str, Any]:
         "forecast_model": champion,
         "selection": {k: chosen[k] for k in ("cvar_strategy", "best_probabilistic_strategy")},
         "strategies": {k: describe(o, top, battery) for k, o in runs.items()},
-        "rq4a": {"best": best, **_diff(runs[best], runs["median"])},
-        "o5": {"best": best, **_diff(runs[best], runs["rule_of_thumb"])},
-        "secondary": {k: _diff(runs[k], runs["median"]) for k in probabilistic},
+        "rq4a": {"best": best, **revenue_gap(runs[best], runs["median"])},
+        "o5": {"best": best, **revenue_gap(runs[best], runs["rule_of_thumb"])},
+        "secondary": {k: revenue_gap(runs[k], runs["median"]) for k in probabilistic},
         "post_hoc_decomposition": decomposition,
-        "value_of_forecast": _diff(per_model[champion], per_model["naive_d1"]),
+        "value_of_forecast": revenue_gap(per_model[champion], per_model["naive_d1"]),
         "rq4b": {
             "models": by_model,
             "spearman": float(rho.statistic),

@@ -15,6 +15,7 @@ from typing import Any
 
 import pandas as pd
 import yaml
+from scipy.stats import spearmanr
 
 from gridcast.backtest.dataset import truth
 from gridcast.backtest.engine import BacktestResult, git_sha
@@ -28,6 +29,14 @@ from gridcast.backtest.runner import (
     validation_spike_threshold,
 )
 from gridcast.backtest.seal import WindowSeal
+from gridcast.battery.dispatch import Battery
+from gridcast.battery.report import model_market
+from gridcast.battery.study import (
+    block_bootstrap_ci,
+    day_scenarios,
+    describe,
+    strategies,
+)
 from gridcast.config import REPO_ROOT, load_project_config, load_yaml
 from gridcast.evaluate.metrics import Scores
 from gridcast.evaluate.report import comparison_markdown, daily_losses
@@ -129,6 +138,36 @@ def registered_tests(losses: dict[str, pd.DataFrame], tsfm: str, specialist: str
     }
 
 
+def battery_check(
+    data_dir: Path, model: str, crps: float, actual: pd.Series, last_day: date
+) -> dict[str, Any]:
+    """RQ4 strategies 3, 4 and 5 on another model's forecasts (§12, 2027-01-01; secondary)."""
+    published = json.loads((REPO_ROOT / "docs/results/rq4.json").read_text(encoding="utf-8"))
+    battery = Battery.default()
+    m = model_market(model, data_dir, actual, last_day)
+    runs = strategies(m, battery, day_scenarios(m))
+    top = runs["perfect_foresight"]
+    days = [str(d) for d in m.days]
+    if days != published["daily"]["days"]:
+        raise ValueError("the battery windows differ")
+    ours, lead = {}, {}
+    for name in ("median", "mean", "rolling_48h"):
+        ours[name] = describe(runs[name], top, battery)
+        gap = runs[name].revenue - pd.Series(published["daily"][name]).to_numpy()
+        lo, hi = block_bootstrap_ci(gap, seed=0)
+        lead[name] = {"mean_per_day": float(gap.mean()), "ci95": [lo, hi]}
+    table = {k: (v["crps"], v["revenue_per_day"]) for k, v in published["rq4b"]["models"].items()}
+    table[model] = (crps, float(ours["mean"]["revenue_per_day"]))
+    rho = spearmanr([c for c, _ in table.values()], [r for _, r in table.values()])
+    return {
+        "model": model,
+        "against": published["forecast_model"],
+        "strategies": ours,
+        "lead_over_published": lead,
+        "spearman_six_models": float(rho.statistic),
+    }
+
+
 def build(data_dir: Path, last_day: date, out: Path = Path("docs/results/rq2_tsfm.md")) -> Path:
     da, actual = _actual(data_dir)
     cfg, start = load_backtest_config(), load_project_config().splits.test.start
@@ -174,6 +213,7 @@ def build(data_dir: Path, last_day: date, out: Path = Path("docs/results/rq2_tsf
             "crps": rest.mean().round(3).to_dict(),
             "p_tsfm_vs_specialist": dm_test(rest[tsfm], rest[specialist]).p_value,
         },
+        "battery": battery_check(data_dir, tsfm, scores[tsfm].crps, actual, last_day),
         "daily_crps": {
             m: {str(d): round(float(v), 4) for d, v in daily[m].items()} for m in (*tsfms, BLEND)
         },
@@ -209,7 +249,12 @@ def _lines(r: dict[str, Any]) -> list[str]:
             f"| `{rival}` | {c['crps_tsfm']:.3f} | {c['crps_rival']:.3f} | {c['dm']:.2f}"
             f" | {c['holm_p']:.2g} | {c['gw_p']:.2g} | {c['days_better']:.0%} |"
         )
-    snap, rest = r["cold_snap_crps"], r["without_cold_snap"]
+    snap, rest, bat = r["cold_snap_crps"], r["without_cold_snap"], r["battery"]
+    plans = {
+        "median": "3. Optimised on the median",
+        "mean": "4. Optimised on the mean",
+        "rolling_48h": "5. 48-hour rolling horizon",
+    }
     names = [t["specialist"], t["tsfm"], BLEND]
     return [
         *lines,
@@ -239,4 +284,23 @@ def _lines(r: dict[str, Any]) -> list[str]:
         "",
         f"Without those five days, `{t['tsfm']}` against `{t['specialist']}`:"
         f" two-sided DM p = {rest['p_tsfm_vs_specialist']:.2g}.",
+        "",
+        "## Battery (secondary)",
+        "",
+        f"RQ4's strategies on `{bat['model']}` forecasts, against the published run on"
+        f" `{bat['against']}` (pre-registration §12).",
+        "",
+        "| Strategy | $/MW-year | % of perfect foresight | $/day against the published run |",
+        "| --- | --- | --- | --- |",
+        *[
+            f"| {label} | {bat['strategies'][k]['revenue_per_mw_year']:,.0f}"
+            f" | {bat['strategies'][k]['share_of_perfect_foresight']:.1%}"
+            f" | {bat['lead_over_published'][k]['mean_per_day']:+,.0f}"
+            f" (95% CI {bat['lead_over_published'][k]['ci95'][0]:+,.0f} to"
+            f" {bat['lead_over_published'][k]['ci95'][1]:+,.0f}) |"
+            for k, label in plans.items()
+        ],
+        "",
+        "Spearman's rho between CRPS and strategy 4 revenue over the six models:"
+        f" {bat['spearman_six_models']:.2f}.",
     ]

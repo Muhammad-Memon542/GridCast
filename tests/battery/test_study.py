@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from gridcast.battery.dispatch import Battery
-from gridcast.battery.report import NAMES, _champion, _daily_cycle, _diff, markdown
+from gridcast.battery.report import NAMES, _champion, daily_cycle, markdown, revenue_gap
 from gridcast.battery.scenarios import (
     HOURS,
     correlation,
@@ -160,8 +160,8 @@ def test_champion_is_the_validation_winner() -> None:
 def test_difference_is_supported_only_when_the_interval_excludes_zero() -> None:
     rng = np.random.default_rng(0)
     base = rng.normal(1000, 50, 120)
-    better = _diff(_outcome(base + rng.normal(40, 20, 120)), _outcome(base))
-    same = _diff(_outcome(base + rng.normal(0, 20, 120)), _outcome(base))
+    better = revenue_gap(_outcome(base + rng.normal(40, 20, 120)), _outcome(base))
+    same = revenue_gap(_outcome(base + rng.normal(0, 20, 120)), _outcome(base))
     assert better["supported"] is True
     assert better["ci95"][0] > 0
     assert same["supported"] is False
@@ -172,8 +172,8 @@ def test_markdown_states_every_registered_test() -> None:
     runs = strategies(m, b, day_scenarios(m))
     top = runs["perfect_foresight"]
     table = {k: describe(o, top, b) for k, o in runs.items()}
-    gap = _diff(runs["rolling_48h"], runs["median"])
-    plan = _daily_cycle(m.mean(), b)
+    gap = revenue_gap(runs["rolling_48h"], runs["median"])
+    plan = daily_cycle(m.mean(), b)
     assert np.isclose(plan(0, 200.0).soc(b, 200.0)[-1], 200.0)
     text = markdown(
         {
