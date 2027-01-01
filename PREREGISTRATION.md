@@ -136,3 +136,4 @@ Each deviation is dated, gives its reason and expected effect, and is repeated i
   - *Selection on validation:* lambda for strategy 6, then the best of strategies 4, 5 and 6, by mean daily revenue net of degradation over 2025-07-01 to 2025-10-31.
   - *Revenue* is net of degradation. Leftover energy at the end of a window has no value.
   - *Expected effect:* none can be stated; no revenue has been seen.
+- **2027-01-01, RQ4 post hoc control (after the test run; no registered result changes).** RQ4a is supported as registered, but the winning strategy 5 changes the planning horizon as well as the forecast input. The same 48-hour plan on the median forecast, added after seeing the results, attributes +1,579 $/day of the +1,797 to the horizon and +218 (95% CI +5 to +519) to the forecast distribution. Effect: the registered "supported" is not read as evidence that uncertainty information by itself is worth much here.

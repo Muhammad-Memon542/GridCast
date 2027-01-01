@@ -8,6 +8,7 @@ works once the choice is committed. Results: docs/results/rq4.{md,json}.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -129,6 +130,16 @@ def _daily_cycle(path: Array, battery: Battery) -> Plan:
     return plan
 
 
+def _two_days(path: Array, battery: Battery) -> Plan:
+    """Strategy 5's horizon on a single price path: plan 48 h, commit the first 24."""
+
+    def plan(i: int, soc: float) -> Schedule:
+        both = np.concatenate([path[i], path[i]])
+        return optimise(both, battery, soc, (battery.energy / 2, battery.soc_max))
+
+    return plan
+
+
 def _diff(a: Outcome, b: Outcome, seed: int = 0) -> dict[str, Any]:
     d = a.revenue - b.revenue
     lo, hi = block_bootstrap_ci(d, seed=seed)
@@ -170,6 +181,19 @@ def run(data_dir: Path) -> dict[str, Any]:
         [v["revenue_per_day"] for v in by_model.values()],
     )
 
+    # Post hoc control (§12, 2027-01-01): strategy 5 changes the horizon as well as the input.
+    # The same 48-hour plan on the median, and on yesterday's prices, separates the two.
+    control = simulate(m, battery, _two_days(m.median(), battery))
+    naive = _test_market("naive_d1", data_dir, actual, last)
+    naive_48h = simulate(naive, battery, _two_days(naive.median(), battery))
+    decomposition = {
+        "median_48h": describe(control, top, battery),
+        "naive_d1_48h": describe(naive_48h, top, battery),
+        "horizon_effect": _diff(control, runs["median"]),
+        "distribution_effect": _diff(runs["rolling_48h"], control),
+        "forecast_effect_48h": _diff(control, naive_48h),
+    }
+
     sweeps: dict[str, dict[str, dict[str, float]]] = {"efficiency": {}, "degradation": {}}
     variants = [
         *(
@@ -196,6 +220,7 @@ def run(data_dir: Path) -> dict[str, Any]:
         "rq4a": {"best": best, **_diff(runs[best], runs["median"])},
         "o5": {"best": best, **_diff(runs[best], runs["rule_of_thumb"])},
         "secondary": {k: _diff(runs[k], runs["median"]) for k in probabilistic},
+        "post_hoc_decomposition": decomposition,
         "value_of_forecast": _diff(per_model[champion], per_model["naive_d1"]),
         "rq4b": {
             "models": by_model,
@@ -216,6 +241,30 @@ def run(data_dir: Path) -> dict[str, Any]:
 
 def _money(v: float) -> str:
     return f"{v:,.0f}"
+
+
+def _decomposition_lines(r: dict[str, Any], ci: Callable[[dict[str, Any]], str]) -> list[str]:
+    d = r.get("post_hoc_decomposition")
+    if not d:
+        return []
+    share = {k: f"{d[k]['share_of_perfect_foresight']:.1%}" for k in ("median_48h", "naive_d1_48h")}
+    return [
+        "## Where the gain comes from (post hoc, not registered)",
+        "",
+        "Strategy 5 differs from strategy 3 in two ways: it uses the forecast distribution, and"
+        " it plans 48 hours instead of 24. Running the same 48-hour plan on the **median**"
+        " forecast separates them:",
+        "",
+        f"- **Longer horizon** (48 h on the median minus strategy 3): {ci(d['horizon_effect'])}.",
+        f"- **Forecast distribution** (strategy 5 minus 48 h on the median):"
+        f" {ci(d['distribution_effect'])}.",
+        f"- **Better forecast** (48 h on our median minus 48 h on yesterday's prices):"
+        f" {ci(d['forecast_effect_48h'])}.",
+        "",
+        f"The 48-hour plan on the median earns {share['median_48h']} of perfect foresight; on"
+        f" yesterday's prices, {share['naive_d1_48h']}.",
+        "",
+    ]
 
 
 def markdown(r: dict[str, Any]) -> str:
@@ -260,6 +309,7 @@ def markdown(r: dict[str, Any]) -> str:
         f" {verdict[b['supported']]}. Spearman's rho between test CRPS and revenue is"
         f" {b['spearman']:.2f} over {len(b['models'])} models, too few to read much into.",
         "",
+        *_decomposition_lines(r, ci),
         "## Secondary",
         "",
         "Each probabilistic strategy minus strategy 3 (median):",
